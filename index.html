@@ -137,13 +137,16 @@
         <div class="cross-promo-card fade-in">
             <div class="cross-promo-icon"><i class="fas fa-desktop"></i></div>
             <div class="cross-promo-content">
-                <div class="cross-promo-label" data-i18n="crossPromo.r2.label">Just want to try it on Windows?</div>
+                <div class="cross-promo-label" data-i18n="crossPromo.r2.label">Just want to try it on Windows, macOS or Linux?</div>
                 <h3 data-i18n="crossPromo.r2.title">There's a one-click desktop install</h3>
-                <p data-i18n="crossPromo.r2.desc">No Python, no setup. Same audio engine, packaged as a single Windows installer. Stems, chords, beats, lyrics, mixer — all offline, single user.</p>
+                <p data-i18n="crossPromo.r2.desc">No Python, no setup. Same audio engine, packaged as a one-click installer for Windows, macOS (Intel) and Linux. Stems, chords, beats, lyrics, mixer — all offline, single user.</p>
             </div>
             <div class="cross-promo-actions">
                 <a href="https://benasterisk.github.io/stemtube-desktop-app/" target="_blank" class="btn btn-primary">
                     <i class="fas fa-arrow-right"></i> <span data-i18n="crossPromo.r2.btn">See StemTube Desktop</span>
+                </a>
+                <a href="https://benasterisk.github.io/stemtube-desktop-app/#macos" target="_blank" class="btn btn-secondary">
+                    <i class="fab fa-apple"></i> <span data-i18n="crossPromo.r2.btnMac">Install on macOS</span>
                 </a>
             </div>
         </div>
@@ -161,6 +164,36 @@
         <p class="section-subtitle fade-in" data-i18n="news.subtitle">Latest changes landed in the server edition. Pull the repo to get them.</p>
 
         <div class="news-list">
+
+            <!-- 2026-12-04 · Desktop edition on macOS (Intel) -->
+            <article class="news-entry fade-in">
+                <div class="news-entry-head">
+                    <span class="news-date">2026-12-04</span>
+                    <span class="news-tag">Desktop · macOS</span>
+                </div>
+                <h3><i class="fab fa-apple"></i> <span data-i18n="news.macos.title">StemTube Desktop is now on macOS</span></h3>
+                <p data-i18n="news.macos.desc">The Desktop edition now installs on Intel Macs (macOS 13.4 or later): a 300 KB app that downloads its engine on first launch, then keeps itself up to date. Nothing else to install: no Python, no Homebrew, no FFmpeg.</p>
+                <p><a href="https://github.com/benasterisk/stemtube-desktop-releases/releases/download/v2.3.0/StemTube-Desktop-macOS.dmg" style="color:var(--accent);font-weight:600;"><i class="fas fa-download"></i> StemTube-Desktop-macOS.dmg</a> &nbsp;·&nbsp; <a href="https://github.com/benasterisk/stemtube-desktop-releases/releases/tag/v2.3.0" target="_blank" style="color:var(--accent);font-weight:600;">Release v2.3.0</a> &nbsp;·&nbsp; <a href="https://benasterisk.github.io/stemtube-desktop-app/#macos" target="_blank" style="color:var(--accent);font-weight:600;"><span data-i18n="crossPromo.r2.btnMac">Install on macOS</span></a></p>
+                <p class="news-note" data-i18n="news.macos.note">Apple Silicon Macs (M1 and later) are not supported yet: their engine is in preparation. The app is not signed with an Apple Developer ID, so macOS asks you to allow its first launch.</p>
+            </article>
+
+            <!-- 2026-11-23 · Auto remix, MIDI tracks, pre-mix, quantize -->
+            <article class="news-entry fade-in">
+                <div class="news-entry-head">
+                    <span class="news-date">2026-11-23</span>
+                    <span class="news-tag" data-i18n="news.mixer.tag">Mixer</span>
+                </div>
+                <h3><i class="fas fa-magic"></i> <span data-i18n="news.remix.title">Auto remix, MIDI tracks and quantize</span></h3>
+                <p data-i18n="news.remix.desc">Made for rough recordings such as a rehearsal taped on a phone: StemTube now cleans and mixes the separated stems for you, doubles every stem with a MIDI track you can edit, and can straighten the timing of the whole song.</p>
+                <ul class="news-points">
+                    <li data-i18n-html="news.remix.p1"><strong>Auto remix</strong> — a new copy of the song with cleaned, balanced stems in one of eight mixing styles (pop, rock, metal, soul/funk, jazz, acoustic/folk, reggae, blues). The original is untouched and every fader still works on the copy.</li>
+                    <li data-i18n-html="news.remix.p2"><strong>MIDI tracks</strong> — every stem is transcribed to notes and played by a sampled instrument or a built-in synth (analog, FM, wavetable, plucked string, tonewheel organ, drum machine). Choose the sound per track, play the MIDI instead of a stem full of bleed, download the .mid files.</li>
+                    <li data-i18n-html="news.remix.p3"><strong>Piano-roll editor</strong> — move, stretch, draw, delete and quantize notes on the song's own beat grid.</li>
+                    <li data-i18n-html="news.remix.p4"><strong>Pre-mix</strong> — once you have chosen what plays (mute, solo, MIDI instead of audio), one button redoes the mix of exactly those tracks as a new song with independent tracks.</li>
+                    <li data-i18n-html="news.remix.p5"><strong>Quantize</strong> — a copy of the song on a regular beat grid: every audio track is stretched along the same tempo map, so the voice follows, and the MIDI notes are pulled onto the grid.</li>
+                </ul>
+                <p class="news-note" data-i18n="news.remix.note">Available in the desktop interface; the mobile app does not offer these tools.</p>
+            </article>
 
             <!-- 2026-09-22 · Chords and lyrics (3.1.0) -->
             <article class="news-entry fade-in">
@@ -264,6 +297,16 @@
                 <div class="feature-icon"><i class="fas fa-sliders-h"></i></div>
                 <h3 data-i18n="feature.mixer.title">Full Mixer</h3>
                 <p data-i18n="feature.mixer.desc">Per-stem volume, pan, mute and solo controls. Tempo adjustment with pitch correction via SoundTouch. Waveform visualization with playhead scrubbing.</p>
+            </div>
+            <div class="feature-card fade-in">
+                <div class="feature-icon"><i class="fas fa-magic"></i></div>
+                <h3 data-i18n="feature.remix.title">Auto remix</h3>
+                <p data-i18n="feature.remix.desc">A new copy of the song with cleaned, balanced stems in one of eight mixing styles (pop, rock, metal, soul/funk, jazz, acoustic/folk, reggae, blues). The original is untouched and every fader still works on the copy.</p>
+            </div>
+            <div class="feature-card fade-in">
+                <div class="feature-icon"><i class="fas fa-file-audio"></i></div>
+                <h3 data-i18n="feature.midi.title">MIDI tracks</h3>
+                <p data-i18n="feature.midi.desc">Every stem is transcribed to notes and played by a sampled instrument or a built-in synth (analog, FM, wavetable, plucked string, tonewheel organ, drum machine). Choose the sound per track, play the MIDI instead of a stem full of bleed, download the .mid files.</p>
             </div>
             <div class="feature-card fade-in">
                 <div class="feature-icon"><i class="fas fa-microphone-alt"></i></div>
