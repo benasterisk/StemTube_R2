@@ -249,7 +249,7 @@
 .input-level-fill {
     height: 100%;
     width: 0%;
-    background: linear-gradient(90deg, #2ecc71, #f1c40f, #e74c3c);
+    background: linear-gradient(90deg, #5b93cf, #f1c40f, #e74c3c);
     transition: width 50ms linear;
     border-radius: 2px;
 }

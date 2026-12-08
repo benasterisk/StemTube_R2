@@ -352,7 +352,7 @@ const PreCount = {
   // ── UI ──
   updateUI(){
     const pcBtn=document.getElementById("precountBtn");
-    if(pcBtn){ pcBtn.innerHTML=`<span class="ico">⏱</span><span class="lbl">${this.beats||"Off"}</span>`; pcBtn.classList.toggle("on", this.beats>0); }
+    if(pcBtn){ pcBtn.innerHTML=`<span class="ico"><i class="fa-solid fa-stopwatch"></i></span><span class="lbl">${this.beats||"Off"}</span>`; pcBtn.classList.toggle("on", this.beats>0); }
     const di=document.getElementById("detectIntroBtn");
     if(di) di.classList.toggle("on", this.active);
     const smBtn=document.getElementById("stopMetroBtn");
@@ -374,7 +374,7 @@ const PreCount = {
     this.drawMarker();
     this.drawStopMarker();
   },
-  _setBusy(b){ const di=document.getElementById("detectIntroBtn"); if(di){ di.disabled=b; di.innerHTML=b?'<span class="ico">⏳</span>':'<span class="ico">🔍</span>'; } },
+  _setBusy(b){ const di=document.getElementById("detectIntroBtn"); if(di){ di.disabled=b; di.innerHTML=b?'<span class="ico"><i class="fa-solid fa-spinner fa-spin"></i></span>':'<span class="ico"><i class="fa-solid fa-forward-step"></i></span>'; } },
 
   _persist(){ if(window.Loader) Loader.persist(); },
   _wire(){

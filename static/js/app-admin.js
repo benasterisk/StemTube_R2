@@ -745,6 +745,12 @@ function updateBulkActionButtons() {
     if (bulkRemoveDownloadsButton) {
         bulkRemoveDownloadsButton.disabled = selectedDownloads.length === 0;
     }
+    const bulkExtractButton = document.getElementById('bulkExtractButton');
+    if (bulkExtractButton) {
+        bulkExtractButton.disabled = selectedDownloads.length === 0;
+        bulkExtractButton.innerHTML = '<i class="fas fa-layer-group"></i> Extract Stems for Selected'
+            + (selectedDownloads.length ? ` (${selectedDownloads.length})` : '');
+    }
 
     // Update select all checkbox state for downloads
     if (selectAllUserDownloads) {
@@ -782,6 +788,10 @@ function initializeUserManagement() {
     const bulkRemoveDownloadsButton = document.getElementById('bulkRemoveDownloadsButton');
     if (bulkRemoveDownloadsButton) {
         bulkRemoveDownloadsButton.addEventListener('click', bulkRemoveDownloads);
+    }
+    const bulkExtractButton = document.getElementById('bulkExtractButton');
+    if (bulkExtractButton) {
+        bulkExtractButton.addEventListener('click', openBatchExtractionModal);
     }
 
     // Setup event delegation for individual checkboxes

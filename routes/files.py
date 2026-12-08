@@ -98,7 +98,14 @@ def upload_file_route():
 
         # Create directory structure (same as YouTube downloads)
         downloads_dir = ensure_valid_downloads_directory()
-        video_dir = os.path.join(downloads_dir, filename_without_ext)
+        # Another song with the same file name must not share (and overwrite) its
+        # folder: the audio, then the stems, would be replaced. Add _2, _3...
+        folder_name = filename_without_ext
+        suffix = 2
+        while os.path.exists(os.path.join(downloads_dir, folder_name)):
+            folder_name = f"{filename_without_ext}_{suffix}"
+            suffix += 1
+        video_dir = os.path.join(downloads_dir, folder_name)
         audio_dir = os.path.join(video_dir, 'audio')
         os.makedirs(audio_dir, exist_ok=True)
 

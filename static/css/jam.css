@@ -16,7 +16,7 @@
 
 .jam-icon {
     font-size: 48px;
-    color: var(--accent-color, #1DB954);
+    color: var(--accent-color, #4b82c8);
     margin-bottom: 20px;
 }
 
@@ -32,7 +32,7 @@
 }
 
 .jam-create-btn {
-    background: linear-gradient(135deg, #1DB954, #1ed760);
+    background: linear-gradient(135deg, #4b82c8, #6496d6);
     color: #fff;
     border: none;
     padding: 14px 32px;
@@ -45,7 +45,7 @@
 
 .jam-create-btn:hover {
     transform: scale(1.05);
-    box-shadow: 0 4px 20px rgba(29, 185, 84, 0.4);
+    box-shadow: 0 4px 20px rgba(75, 130, 200, 0.4);
 }
 
 /* --- Active Session --- */
@@ -76,7 +76,7 @@
 .jam-code-value {
     font-size: 2rem;
     font-weight: 700;
-    color: var(--accent-color, #1DB954);
+    color: var(--accent-color, #4b82c8);
     letter-spacing: 4px;
     font-family: monospace;
 }
@@ -136,7 +136,7 @@
 }
 
 .jam-copy-btn {
-    background: var(--accent-color, #1DB954);
+    background: var(--accent-color, #4b82c8);
     color: #fff;
     border: none;
     padding: 10px 16px;
@@ -204,7 +204,7 @@
 }
 
 .jam-participant-guest .jam-participant-icon {
-    color: var(--accent-color, #1DB954);
+    color: var(--accent-color, #4b82c8);
 }
 
 .jam-participant-name {
@@ -219,34 +219,34 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    background: rgba(29, 185, 84, 0.15);
-    border: 1px solid rgba(29, 185, 84, 0.4);
+    background: rgba(75, 130, 200, 0.15);
+    border: 1px solid rgba(75, 130, 200, 0.4);
     border-radius: 20px;
     padding: 4px 12px;
     font-size: 12px;
     font-weight: bold;
-    color: #1DB954;
+    color: #4b82c8;
     cursor: pointer;
     animation: on-stage-pulse 2s infinite;
     white-space: nowrap;
 }
 
 .on-stage-indicator:hover {
-    background: rgba(29, 185, 84, 0.25);
+    background: rgba(75, 130, 200, 0.25);
 }
 
 .on-stage-dot {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: #1DB954;
+    background: #4b82c8;
     animation: on-stage-dot-pulse 1s infinite;
     flex-shrink: 0;
 }
 
 @keyframes on-stage-pulse {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(29, 185, 84, 0.3); }
-    50% { box-shadow: 0 0 0 6px rgba(29, 185, 84, 0); }
+    0%, 100% { box-shadow: 0 0 0 0 rgba(75, 130, 200, 0.3); }
+    50% { box-shadow: 0 0 0 6px rgba(75, 130, 200, 0); }
 }
 
 @keyframes on-stage-dot-pulse {
@@ -262,12 +262,12 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    background: rgba(29, 185, 84, 0.15);
-    border-bottom: 1px solid rgba(29, 185, 84, 0.3);
+    background: rgba(75, 130, 200, 0.15);
+    border-bottom: 1px solid rgba(75, 130, 200, 0.3);
     padding: 6px 16px;
     font-size: 11px;
     font-weight: 700;
-    color: #1DB954;
+    color: #4b82c8;
     text-transform: uppercase;
     letter-spacing: 1px;
 }
@@ -286,7 +286,7 @@
 
 .mobile-jam-icon {
     font-size: 40px;
-    color: var(--mobile-primary, #1DB954);
+    color: var(--mobile-primary, #4b82c8);
     margin-bottom: 16px;
 }
 
@@ -302,7 +302,7 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    background: linear-gradient(135deg, #1DB954, #1ed760);
+    background: linear-gradient(135deg, #4b82c8, #6496d6);
     color: #fff;
     border: none;
     padding: 14px 28px;
@@ -315,7 +315,7 @@
     -webkit-appearance: none;
     -moz-appearance: none;
     appearance: none;
-    -webkit-tap-highlight-color: rgba(29, 185, 84, 0.3);
+    -webkit-tap-highlight-color: rgba(75, 130, 200, 0.3);
 }
 
 .mobile-jam-create-btn:active {
@@ -334,7 +334,7 @@
 .mobile-jam-code-display {
     font-size: 2.2rem;
     font-weight: 700;
-    color: var(--mobile-primary, #1DB954);
+    color: var(--mobile-primary, #4b82c8);
     letter-spacing: 4px;
     font-family: monospace;
 }
@@ -371,7 +371,7 @@
 }
 
 .mobile-jam-copy-btn {
-    background: var(--mobile-primary, #1DB954);
+    background: var(--mobile-primary, #4b82c8);
     color: #fff;
     border: none;
     padding: 10px 14px;
@@ -487,8 +487,8 @@
 }
 
 .metronome-haptic-btn:hover {
-    border-color: var(--accent-color, #1DB954);
-    color: var(--accent-color, #1DB954);
+    border-color: var(--accent-color, #4b82c8);
+    color: var(--accent-color, #4b82c8);
 }
 
 /* Mobile metronome in transport bar */
@@ -525,7 +525,7 @@
 
 .metronome-toggle-icon:hover {
     opacity: 1;
-    color: var(--accent-color, #1DB954);
+    color: var(--accent-color, #4b82c8);
 }
 
 .metronome-toggle-icon.muted {
@@ -576,7 +576,7 @@
 }
 
 .metronome-precount-option.active {
-    color: var(--accent-color, #1DB954);
+    color: var(--accent-color, #4b82c8);
     font-weight: 600;
 }
 
@@ -595,14 +595,14 @@
     width: 14px;
     height: 14px;
     border-radius: 50%;
-    background: var(--accent-color, #1DB954);
+    background: var(--accent-color, #4b82c8);
     cursor: pointer;
 }
 .metronome-volume-slider::-moz-range-thumb {
     width: 14px;
     height: 14px;
     border-radius: 50%;
-    background: var(--accent-color, #1DB954);
+    background: var(--accent-color, #4b82c8);
     border: none;
     cursor: pointer;
 }
@@ -614,10 +614,10 @@
     width: calc(100% - 20px);
     margin: 6px 10px;
     padding: 8px;
-    border: 2px dashed var(--accent-color, #1DB954);
+    border: 2px dashed var(--accent-color, #4b82c8);
     border-radius: 6px;
     background: transparent;
-    color: var(--accent-color, #1DB954);
+    color: var(--accent-color, #4b82c8);
     font-size: 0.85rem;
     font-weight: 600;
     cursor: pointer;
@@ -626,18 +626,18 @@
 }
 
 .metronome-tap-sync-btn:hover {
-    background: color-mix(in srgb, var(--accent-color, #1DB954) 15%, transparent);
+    background: color-mix(in srgb, var(--accent-color, #4b82c8) 15%, transparent);
 }
 
 .metronome-tap-sync-btn:active {
     transform: scale(0.95);
-    background: color-mix(in srgb, var(--accent-color, #1DB954) 25%, transparent);
+    background: color-mix(in srgb, var(--accent-color, #4b82c8) 25%, transparent);
 }
 
 .metronome-tap-sync-btn.metronome-tap-sync-applied {
-    border-color: var(--success-color, #4CAF50);
-    color: var(--success-color, #4CAF50);
-    background: color-mix(in srgb, var(--success-color, #4CAF50) 15%, transparent);
+    border-color: var(--success-color, #5b93cf);
+    color: var(--success-color, #5b93cf);
+    background: color-mix(in srgb, var(--success-color, #5b93cf) 15%, transparent);
 }
 
 /* Nudge offset controls */
@@ -661,7 +661,7 @@
 }
 
 .metronome-nudge-btn:hover {
-    background: var(--accent-color, #1DB954);
+    background: var(--accent-color, #4b82c8);
     color: #fff;
 }
 
@@ -677,7 +677,7 @@
 .metronome-dot.metronome-dot-beat { animation: metro-beat 180ms ease-out; }
 .metronome-dot.metronome-dot-down { animation: metro-down 220ms ease-out; }
 @keyframes metro-beat { 0% { opacity: 1; transform: scale(1.35); } 100% { opacity: 0.55; transform: scale(1); } }
-@keyframes metro-down { 0% { opacity: 1; transform: scale(1.6); background: #1db954; } 100% { opacity: 0.55; transform: scale(1); } }
+@keyframes metro-down { 0% { opacity: 1; transform: scale(1.6); background: #4b82c8; } 100% { opacity: 0.55; transform: scale(1); } }
 .mobile-metro-gear {
     background: none; border: 1px solid rgba(255,255,255,0.15); border-radius: 8px;
     color: var(--text-secondary, #aaa); font-size: 16px; padding: 2px 8px; margin-left: 6px; cursor: pointer;
@@ -691,7 +691,7 @@
     padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.06); color: inherit;
     border: 1px solid rgba(255,255,255,0.15); font: inherit; font-size: 12px; cursor: pointer;
 }
-.mobile-metro-seg-btn.on { background: #1db954; color: #000; border-color: #1db954; font-weight: 700; }
+.mobile-metro-seg-btn.on { background: #4b82c8; color: #000; border-color: #4b82c8; font-weight: 700; }
 .mobile-metro-actions { gap: 6px; }
 .mobile-metro-action {
     padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.06); color: inherit;

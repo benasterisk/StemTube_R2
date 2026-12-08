@@ -112,7 +112,7 @@
 .auth-form input:focus {
     border-color: var(--accent-color);
     outline: none;
-    box-shadow: 0 0 0 2px rgba(29, 185, 84, 0.25);
+    box-shadow: 0 0 0 2px rgba(75, 130, 200, 0.25);
 }
 
 .input-with-icon {
@@ -392,7 +392,7 @@
 }
 
 .badge.admin {
-    background: rgba(29, 185, 84, 0.2);
+    background: rgba(75, 130, 200, 0.2);
     color: var(--accent-color);
 }
 
@@ -453,7 +453,7 @@
 }
 
 .admin-alert.success {
-    background-color: rgba(76, 175, 80, 0.1);
+    background-color: rgba(91, 147, 207, 0.1);
     color: var(--success-color);
     border-left: 4px solid var(--success-color);
 }
@@ -546,7 +546,7 @@
 .form-group input:focus {
     border-color: var(--accent-color);
     outline: none;
-    box-shadow: 0 0 0 2px rgba(29, 185, 84, 0.25);
+    box-shadow: 0 0 0 2px rgba(75, 130, 200, 0.25);
 }
 
 .form-actions {

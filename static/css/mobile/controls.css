@@ -8,7 +8,7 @@
     --neu-shadow-dark: #0d0d0d;
     --neu-shadow-light: #2f2f2f;
     --neu-accent: var(--mobile-primary);
-    --neu-accent-glow: rgba(29, 185, 84, 0.3);
+    --neu-accent-glow: rgba(75, 130, 200, 0.3);
 }
 
 /* Control Buttons Row (replaces sliders) */
@@ -507,7 +507,7 @@
 }
 
 .mobile-toast-success {
-    border-left: 4px solid #4caf50;
+    border-left: 4px solid #5b93cf;
 }
 
 .mobile-toast-error {

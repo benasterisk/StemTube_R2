@@ -315,9 +315,9 @@
 }
 
 .status-badge.extracted {
-    background-color: rgba(76, 175, 80, 0.2);
-    color: #4caf50;
-    border: 1px solid rgba(76, 175, 80, 0.3);
+    background-color: rgba(91, 147, 207, 0.2);
+    color: #5b93cf;
+    border: 1px solid rgba(91, 147, 207, 0.3);
 }
 
 .status-badge.not-extracted {
@@ -328,7 +328,7 @@
 
 /* Light theme adjustments for status badges */
 body.light-theme .status-badge.extracted {
-    background-color: rgba(76, 175, 80, 0.1);
+    background-color: rgba(91, 147, 207, 0.1);
     color: #2e7d32;
 }
 
@@ -392,7 +392,7 @@ body.light-theme .status-badge.not-extracted {
 }
 
 .status-dot.available {
-    background: #28a745;
+    background: #5b93cf;
     box-shadow: 0 0 8px rgba(40, 167, 69, 0.5);
 }
 

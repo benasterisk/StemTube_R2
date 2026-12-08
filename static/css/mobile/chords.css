@@ -30,7 +30,7 @@
 }
 
 .chord-linear-measure.active {
-    background: rgba(29, 185, 84, 0.08);
+    background: rgba(75, 130, 200, 0.08);
 }
 
 .chord-linear-chord-row {
@@ -56,9 +56,9 @@
 }
 
 .chord-linear-beat.active {
-    background: rgba(29, 185, 84, 0.3);
+    background: rgba(75, 130, 200, 0.3);
     border-color: var(--mobile-primary);
-    box-shadow: 0 0 0 2px rgba(29, 185, 84, 0.3);
+    box-shadow: 0 0 0 2px rgba(75, 130, 200, 0.3);
 }
 
 .chord-linear-beat.empty {
@@ -111,11 +111,11 @@
     top: 0;
     bottom: 0;
     width: 3px;
-    background: linear-gradient(180deg, var(--mobile-primary) 0%, rgba(29, 185, 84, 0.8) 100%);
+    background: linear-gradient(180deg, var(--mobile-primary) 0%, rgba(75, 130, 200, 0.8) 100%);
     z-index: 20;
     pointer-events: none;
     transition: transform 0.1s linear;
-    box-shadow: 0 0 8px rgba(29, 185, 84, 0.6);
+    box-shadow: 0 0 8px rgba(75, 130, 200, 0.6);
 }
 
 .chord-linear-playhead::before {
@@ -844,7 +844,7 @@
 
 .fullscreen-lyrics-content .fs-lyrics-line.active .fs-lyrics-chord {
     opacity: 1;
-    text-shadow: 0 0 10px rgba(29, 185, 84, 0.5);
+    text-shadow: 0 0 10px rgba(75, 130, 200, 0.5);
 }
 
 /* Responsive - Mobile Portrait */

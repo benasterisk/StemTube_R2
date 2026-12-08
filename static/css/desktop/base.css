@@ -1,22 +1,22 @@
 /* Main Variables */
 :root {
-    /* Dark Theme (Default) */
-    --bg-color: #121212;
-    --bg-secondary: #1e1e1e;
-    --bg-tertiary: #2d2d2d;
-    --text-color: #ffffff;
-    --text-secondary: #b3b3b3;
-    --accent-color: #1DB954;
-    --accent-hover: #1ed760;
-    --border-color: #333333;
-    --error-color: #ff5252;
-    --success-color: #4caf50;
-    --warning-color: #fb8c00;
-    --info-color: #2196f3;
-    
+    /* Dark Theme (Default): neutral graphite, muted steel-blue accent */
+    --bg-color: #111318;
+    --bg-secondary: #181b21;
+    --bg-tertiary: #22262d;
+    --text-color: #e3e6eb;
+    --text-secondary: #98a1ae;
+    --accent-color: #4b82c8;
+    --accent-hover: #6496d6;
+    --border-color: #2a2f38;
+    --error-color: #e5534b;
+    --success-color: #5b93cf;
+    --warning-color: #d9932f;
+    --info-color: #5b93cf;
+
     /* Sizes and Spacing */
     --header-height: 60px;
-    --border-radius: 8px;
+    --border-radius: 6px;
     --spacing-xs: 4px;
     --spacing-sm: 8px;
     --spacing-md: 16px;
@@ -79,8 +79,8 @@ body.neumorphic-anthracite {
     --text-color: #e0e4ea;
     --text-primary: #e0e4ea;
     --text-secondary: #8a92a1;
-    --accent-color: #1DB954;
-    --accent-hover: #1ed760;
+    --accent-color: #4b82c8;
+    --accent-hover: #6496d6;
     --accent-rgb: 29, 185, 84;
     --border-color: rgba(255, 255, 255, 0.08);
     --shadow-sm: 4px 4px 8px #1c1e24, -4px -4px 8px #383c48;

@@ -16,7 +16,7 @@
 .stage-view-btn {
     padding: 6px 12px;
     background: var(--bg-tertiary, #2a2a2a);
-    border: 1px solid var(--accent-color, #1db954);
+    border: 1px solid var(--accent-color, #4b82c8);
     border-radius: 8px;
     color: var(--text-primary, #eee);
     font: inherit;
@@ -24,4 +24,4 @@
     font-weight: 600;
     cursor: pointer;
 }
-.stage-view-btn:hover { background: var(--accent-color, #1db954); color: #000; }
+.stage-view-btn:hover { background: var(--accent-color, #4b82c8); color: #000; }

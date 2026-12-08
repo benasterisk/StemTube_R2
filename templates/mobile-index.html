@@ -69,7 +69,7 @@
     <!-- Top Navigation Bar -->
     <header class="mobile-header">
         <div class="mobile-header-content">
-            <h1 class="mobile-logo">🎵 StemTube</h1>
+            <h1 class="mobile-logo"><i class="fas fa-wave-square"></i> StemTube</h1>
             <div class="mobile-header-actions">
                 <span class="mobile-username">{{ current_username }}</span>
                 <button id="mobileLogoutBtn" class="mobile-icon-btn">
@@ -130,10 +130,14 @@
                 <!-- Upload Section -->
                 <div class="mobile-upload-section" id="mobileUploadSection">
                     <div class="mobile-upload-area" id="mobileUploadArea">
-                        <input type="file" id="mobileFileInput" accept="audio/*,video/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.wma,.mp4,.avi,.mkv,.mov,.webm" style="display: none;">
+                        <input type="file" id="mobileFileInput" multiple accept="audio/*,video/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.wma,.mp4,.avi,.mkv,.mov,.webm" style="display: none;">
                         <button class="mobile-btn mobile-btn-primary mobile-upload-btn" id="mobileUploadBtn">
                             <i class="fas fa-cloud-upload-alt"></i>
                             <span>Upload Audio/Video</span>
+                        </button>
+                        <button class="mobile-btn mobile-btn-secondary mobile-upload-btn" id="mobileExtractAllBtn" title="Queue stem extraction for every song that is not extracted yet">
+                            <i class="fas fa-layer-group"></i>
+                            <span>Extract All</span>
                         </button>
                     </div>
                     <div class="mobile-upload-progress" id="mobileUploadProgress" style="display: none;">
@@ -215,6 +219,12 @@
                             <span class="trigger-label">Key</span>
                             <span class="trigger-value key-display">C</span>
                         </button>
+                    </div>
+                    <!-- Master volume: every track and the metronome; double-tap the value to reset -->
+                    <div class="mobile-track-control mobile-master-volume">
+                        <span class="mobile-track-label">Master</span>
+                        <input type="range" class="mobile-track-slider" id="mobileMasterVol" min="0" max="150" step="1" value="100" aria-label="Master volume">
+                        <span class="mobile-track-value" id="mobileMasterVolVal">0.0 dB</span>
                     </div>
                 </div>
 

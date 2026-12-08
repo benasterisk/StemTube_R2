@@ -167,7 +167,7 @@
         if (playing !== lastPlayGlyph) {
             lastPlayGlyph = playing;
             const b = document.getElementById('playBtn');
-            if (b) b.innerHTML = playing ? '<span class="ico">⏸</span>' : '<span class="ico">▶</span>';
+            if (b) b.innerHTML = playing ? '<span class="ico"><i class="fa-solid fa-pause"></i></span>' : '<span class="ico"><i class="fa-solid fa-play"></i></span>';
         }
     }
     setInterval(renderTick, 50);   // 20 Hz: smooth enough for a word wipe, cheap

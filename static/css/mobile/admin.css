@@ -132,12 +132,12 @@
 
 .mobile-logs-preset[data-preset="production"] {
     border-color: rgba(40, 167, 69, 0.3);
-    color: #28a745;
+    color: #5b93cf;
 }
 
 .mobile-logs-preset[data-preset="production"].active {
     background: rgba(40, 167, 69, 0.15);
-    border-color: #28a745;
+    border-color: #5b93cf;
 }
 
 .mobile-logs-preset[data-preset="development"] {
@@ -169,7 +169,7 @@
 }
 
 .mobile-logs-indicator.active {
-    background: #28a745;
+    background: #5b93cf;
 }
 
 #mobileLogsStatusText {
@@ -609,7 +609,7 @@
 
 .mobile-cleanup-status.extracted {
     background: rgba(40, 167, 69, 0.2);
-    color: #28a745;
+    color: #5b93cf;
 }
 
 .mobile-cleanup-status.not-extracted {

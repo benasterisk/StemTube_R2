@@ -1,7 +1,11 @@
 // state.js — persist UI session (per-track controls, zoom, playhead) across
 // normal + hard refresh, keyed by job so settings don't leak between songs.
+// Every save is also pushed to the server (/poc-mixer/state/<job>, per user and
+// song), so the song opens the same way on another browser or on the phone; on
+// load the newer of the local and the server copy wins (savedAt, ms).
 const SessionState = {
   KEY: "poc_state",
+  _pushTimer: null, _pending: null,
 
   _all(){ try { return JSON.parse(localStorage.getItem(this.KEY) || "{}"); } catch(e){ return {}; } },
   _write(obj){ try { localStorage.setItem(this.KEY, JSON.stringify(obj)); } catch(e){} },
@@ -27,6 +31,8 @@ const SessionState = {
       // (module default 120) would stretch another song to 120 BPM on the next open.
       bpmBase: window.TempoPitch ? TempoPitch.bpmBase : undefined,
       bpmTarget: window.TempoPitch ? TempoPitch.bpmTarget : undefined,
+      // shared with the mobile mixer, whose base BPM is not rounded the same way
+      tempoRatio: (window.TempoPitch && TempoPitch.bpmBase) ? TempoPitch.bpmTarget / TempoPitch.bpmBase : undefined,
       pitchSemitones: window.TempoPitch ? TempoPitch.pitchSemitones : undefined,
       metroRes: engine.metroRes || "1",      // metronome click resolution
       // count-in: Start marker + number of precount beats + baked-precount active
@@ -41,8 +47,56 @@ const SessionState = {
       loopEnabled: window.LoopSel ? LoopSel.enabled : undefined,
       tracks,
     };
+    // savedAt only moves (and the server copy is only replaced) when a setting really
+    // changed: re-saving an unchanged state, e.g. on page unload, must not overwrite
+    // a newer change made on another device. The playhead alone does not count.
+    const changed = this._content(all[job]) !== this._content(prev);
+    all[job].savedAt = changed || !prev.savedAt ? Date.now() : prev.savedAt;
     all._lastJob = job;
     this._write(all);
+    if(changed) this._schedulePush(job, all[job]);
+  },
+
+  _content(st){
+    if(!st) return "";
+    const { pos, savedAt, label, ...rest } = st;
+    return JSON.stringify(rest);
+  },
+
+  // ── server copy ─────────────────────────────────────────────────────────────
+  _url(job){ return "/poc-mixer/state/" + encodeURIComponent(job); },
+
+  // Debounced PUT of a changed state
+  _schedulePush(job, state){
+    if(window.JAM_GUEST_MODE) return;
+    this._pending = { job, state };
+    clearTimeout(this._pushTimer);
+    this._pushTimer = setTimeout(() => this.flush(), 1000);
+  },
+  flush(){
+    clearTimeout(this._pushTimer); this._pushTimer = null;
+    const p = this._pending; if(!p) return;
+    this._pending = null;
+    try {
+      fetch(this._url(p.job), { method: "PUT", credentials: "same-origin", keepalive: true,
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify(p.state) })
+        .catch(() => {});
+    } catch(e) {}
+  },
+  // Before apply(): adopt the server copy when it is newer than the local one.
+  async pull(job){
+    if(!job || window.JAM_GUEST_MODE) return;
+    try {
+      const r = await fetch(this._url(job), { credentials: "same-origin" });
+      if(!r.ok) return;
+      const server = (await r.json()).state;
+      if(!server || typeof server !== "object") return;
+      const all = this._all();
+      const local = all[job];
+      if(local && (local.savedAt || 0) >= (server.savedAt || 0)) return;
+      all[job] = Object.assign({}, server, { label: (local && local.label) || server.label });
+      this._write(all);
+    } catch(e) { /* offline: the local copy stays */ }
   },
 
   get(job){ return this._all()[job] || null; },
@@ -73,6 +127,7 @@ const SessionState = {
     if(window.TempoPitch){
       if(typeof st.bpmTarget === "number") TempoPitch._pendingTarget = st.bpmTarget;
       TempoPitch._pendingBase = (typeof st.bpmBase === "number") ? st.bpmBase : undefined;
+      TempoPitch._pendingRatio = (typeof st.tempoRatio === "number" && st.tempoRatio > 0) ? st.tempoRatio : undefined;
       if(typeof st.pitchSemitones === "number") TempoPitch._pendingPitch = st.pitchSemitones;
     }
     // metronome resolution (buffers already loaded by setStems → switch live-safe)
@@ -99,8 +154,8 @@ const SessionState = {
     // (zoom is now stepped −/+ buttons; nothing to sync — value lives in view.*)
     // scroll-mode button label + highlight
     const sb = document.getElementById("scrollModeBtn");
-    if(sb){ const L={manual:"✕ Manual",page:"⏭ Page",center:"⊕ Center"};
-      sb.textContent=L[view.scrollMode]||L.center; sb.classList.toggle("on", view.scrollMode!=="manual"); }
+    if(sb && typeof SCROLL_LABELS !== "undefined"){
+      sb.innerHTML=SCROLL_LABELS[view.scrollMode]||SCROLL_LABELS.center; sb.classList.toggle("on", view.scrollMode!=="manual"); }
     // Row heights follow the restored vertical zoom: the tracks were built before
     // apply() restored it, so the left blocks would otherwise keep the default
     // height and drift away from their lanes.
@@ -124,3 +179,7 @@ const SessionState = {
     if(window.MidiTracks && MidiTracks.engine) MidiTracks.refreshSwapButtons();
   },
 };
+
+// The last change before leaving the page (switching songs reloads the mixer) must
+// still reach the server: keepalive lets the request outlive the page.
+window.addEventListener("pagehide", () => SessionState.flush());

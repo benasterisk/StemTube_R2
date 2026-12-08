@@ -259,9 +259,8 @@ function initializeEventListeners() {
 
     // File input change
     document.getElementById('fileInput').addEventListener('change', (e) => {
-        const file = e.target.files[0];
-        if (file) {
-            handleFileSelection(file);
+        if (e.target.files.length) {
+            handleFileSelection(e.target.files);
         }
     });
 
@@ -279,9 +278,8 @@ function initializeEventListeners() {
     uploadArea.addEventListener('drop', (e) => {
         e.preventDefault();
         uploadArea.classList.remove('drag-over');
-        const file = e.dataTransfer.files[0];
-        if (file) {
-            handleFileSelection(file);
+        if (e.dataTransfer.files.length) {
+            handleFileSelection(e.dataTransfer.files);
         }
     });
 

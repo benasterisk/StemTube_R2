@@ -306,12 +306,12 @@
 }
 
 .karaoke-step-done {
-    background: rgba(29, 185, 84, 0.08);
-    border-left: 2px solid #1db954;
+    background: rgba(75, 130, 200, 0.08);
+    border-left: 2px solid #4b82c8;
 }
 
 .karaoke-step-done .karaoke-step-text {
-    color: #1db954;
+    color: #4b82c8;
 }
 
 .karaoke-step-warning {
@@ -446,13 +446,13 @@
 }
 
 .lyrics-dialog-lrclib-timing {
-    background: rgba(29, 185, 84, 0.15);
-    border-color: rgba(29, 185, 84, 0.4);
-    color: #1db954;
+    background: rgba(75, 130, 200, 0.15);
+    border-color: rgba(75, 130, 200, 0.4);
+    color: #4b82c8;
 }
 
 .lyrics-dialog-lrclib-timing:hover {
-    background: rgba(29, 185, 84, 0.25);
+    background: rgba(75, 130, 200, 0.25);
 }
 
 /* Phase 2 - Track selection dialog */
@@ -547,8 +547,8 @@
 }
 
 .lyrics-dialog-track-badge.badge-synced {
-    background: rgba(76, 175, 80, 0.2);
-    color: #4caf50;
+    background: rgba(91, 147, 207, 0.2);
+    color: #5b93cf;
 }
 
 .lyrics-dialog-track-badge.badge-plain {

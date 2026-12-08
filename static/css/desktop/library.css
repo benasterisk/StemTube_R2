@@ -269,7 +269,7 @@
 }
 
 .user-item.selected {
-    background-color: rgba(29, 185, 84, 0.1);
+    background-color: rgba(75, 130, 200, 0.1);
     border-color: var(--accent-color);
 }
 
@@ -328,7 +328,7 @@
 .bpm-info {
     color: var(--success-color);
     border-color: var(--success-color);
-    background-color: rgba(76, 175, 80, 0.1);
+    background-color: rgba(91, 147, 207, 0.1);
 }
 
 .key-info {

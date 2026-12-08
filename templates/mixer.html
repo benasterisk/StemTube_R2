@@ -14,40 +14,27 @@
      whose palette these themes mirror (Dark = Spotify green, Cyberpunk, Neumorphic).
      Variable names are kept stable (--bg/--panel/--line/--accent/--text/--muted)
      so nothing downstream breaks. ────────────────────────────────────────────── */
-  :root, body[data-theme="poc"] {
-    --bg:#15171c; --panel:#1e2128; --bg-secondary:#1e1e1e; --bg-tertiary:#262a33;
-    --line:#2c313b; --accent:#3ddc84; --accent-hi:#66e6a0;
-    --muted:#5a6472; --text:#e7ebf0; --on-accent:#0c1410;
+  :root, body[data-theme="poc"], body[data-theme="dark"] {
+    /* StemTube Dark: neutral graphite with a muted steel-blue accent. Flat fills,
+       small radii, no gradients or glows: it should read like an audio tool. */
+    --bg:#111318; --panel:#191c22; --bg-secondary:#15181d; --bg-tertiary:#22262d;
+    --line:#2a2f38; --accent:#4b82c8; --accent-hi:#6496d6;
+    --muted:#7c8594; --text:#e3e6eb; --on-accent:#ffffff;
     --ctrlW:190px;
-    /* action colours (StemTube palette) */
-    --play:#4caf50; --play-hi:#66d96b;      /* Play / From Start — green */
-    --play-bg:rgba(76,175,80,.18); --play-bg-hi:rgba(76,175,80,.28); --play-fg:#9be29e;
-    --stop:#ff5252; --stop-bg:rgba(255,82,82,.15); --stop-bg-hi:rgba(255,82,82,.25); --stop-fg:#ff9a9a;
-    --rec:#ff3b3b;                           /* Record — red dot */
-    --rec-bg:rgba(255,59,59,.15); --rec-bg-hi:rgba(255,59,59,.26);
-    --export-a:#1db954; --export-b:#1ed760;  /* Export — Spotify green gradient */
-    --export-fg:#08210f;
-    --beat-rgb:102,217,107;                  /* Play beat-pulse glow */
-    --pulse-bg:rgba(76,175,80,.42); --pulse-bg-down:rgba(102,217,107,.6); --pulse-rest:rgba(76,175,80,.16);
-    --playhead:#ff5d5d;
+    /* action colours */
+    --play:#4b82c8; --play-hi:#6496d6;
+    --play-bg:rgba(75,130,200,.16); --play-bg-hi:rgba(75,130,200,.28); --play-fg:#a9c6ea;
+    --stop:#e5534b; --stop-bg:rgba(229,83,75,.14); --stop-bg-hi:rgba(229,83,75,.24); --stop-fg:#f0a19c;
+    --rec:#e5534b;                           /* Record — red dot */
+    --rec-bg:rgba(229,83,75,.14); --rec-bg-hi:rgba(229,83,75,.24);
+    --export-a:#4b82c8; --export-b:#4b82c8;  /* Export — flat accent */
+    --export-fg:#ffffff;
+    --beat-rgb:100,150,214;                  /* Play beat-pulse */
+    --pulse-bg:rgba(75,130,200,.38); --pulse-bg-down:rgba(100,150,214,.55); --pulse-rest:rgba(75,130,200,.14);
+    --playhead:#e5534b;
     --ctrlH:30px;                            /* compact, single-line bar */
-    --radius:7px; --radius-lg:8px;
+    --radius:5px; --radius-lg:6px;
     --panel-shadow:none;
-  }
-  /* ── StemTube Dark (the app's default theme — Spotify green on near-black) ── */
-  body[data-theme="dark"] {
-    --bg:#121212; --panel:#1e1e1e; --bg-secondary:#181818; --bg-tertiary:#2d2d2d;
-    --line:#333333; --accent:#1DB954; --accent-hi:#1ed760;
-    --muted:#8a8a8a; --text:#ffffff; --on-accent:#06140b;
-    --play:#1DB954; --play-hi:#1ed760;
-    --play-bg:rgba(29,185,84,.18); --play-bg-hi:rgba(29,185,84,.30); --play-fg:#5be08a;
-    --stop:#ff5252; --stop-bg:rgba(255,82,82,.15); --stop-bg-hi:rgba(255,82,82,.26); --stop-fg:#ff9a9a;
-    --rec:#ff3b3b; --rec-bg:rgba(255,59,59,.15); --rec-bg-hi:rgba(255,59,59,.26);
-    --export-a:#1db954; --export-b:#1ed760; --export-fg:#06140b;
-    --beat-rgb:30,215,96;
-    --pulse-bg:rgba(29,185,84,.42); --pulse-bg-down:rgba(30,215,96,.6); --pulse-rest:rgba(29,185,84,.16);
-    --playhead:#ff5d5d;
-    --radius:8px; --radius-lg:8px; --panel-shadow:none;
   }
   /* ── Cyberpunk Neon (deep indigo, electric cyan) ── */
   body[data-theme="cyberpunk"] {
@@ -67,15 +54,15 @@
   /* ── Neumorphic Anthracite (soft slate, dual-tone shadows) ── */
   body[data-theme="neumorphic"] {
     --bg:#2a2d35; --panel:#2a2d35; --bg-secondary:#23262d; --bg-tertiary:#32363f;
-    --line:#3a3f4a; --accent:#1DB954; --accent-hi:#1ed760;
-    --muted:#8a92a1; --text:#e0e4ea; --on-accent:#06140b;
-    --play:#1DB954; --play-hi:#1ed760;
-    --play-bg:rgba(29,185,84,.16); --play-bg-hi:rgba(29,185,84,.28); --play-fg:#7ad79a;
+    --line:#3a3f4a; --accent:#4b82c8; --accent-hi:#6496d6;
+    --muted:#8a92a1; --text:#e0e4ea; --on-accent:#ffffff;
+    --play:#4b82c8; --play-hi:#6496d6;
+    --play-bg:rgba(75,130,200,.16); --play-bg-hi:rgba(75,130,200,.28); --play-fg:#a9c6ea;
     --stop:#ff5252; --stop-bg:rgba(255,82,82,.14); --stop-bg-hi:rgba(255,82,82,.24); --stop-fg:#ff9a9a;
     --rec:#ff3b3b; --rec-bg:rgba(255,59,59,.14); --rec-bg-hi:rgba(255,59,59,.24);
-    --export-a:#1db954; --export-b:#1ed760; --export-fg:#06140b;
-    --beat-rgb:30,215,96;
-    --pulse-bg:rgba(29,185,84,.40); --pulse-bg-down:rgba(30,215,96,.55); --pulse-rest:rgba(29,185,84,.14);
+    --export-a:#4b82c8; --export-b:#4b82c8; --export-fg:#ffffff;
+    --beat-rgb:100,150,214;
+    --pulse-bg:rgba(75,130,200,.38); --pulse-bg-down:rgba(100,150,214,.55); --pulse-rest:rgba(75,130,200,.14);
     --playhead:#ff6b6b;
     --radius:9px; --radius-lg:12px;
     --panel-shadow:4px 4px 8px #1c1e24, -4px -4px 8px #383c48;
@@ -100,7 +87,7 @@
   button:hover { border-color:var(--accent); }
   button.primary { background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:600; }
   button:disabled { opacity:.45; cursor:default; }
-  button.toggle.on { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  button.toggle.on { background:color-mix(in srgb, var(--accent) 20%, transparent); color:var(--accent-hi); border-color:color-mix(in srgb, var(--accent) 60%, transparent); }
   /* ───────────── Transport bar — compact, icon-first, single line ─────────── */
   .transport { padding:6px 14px; border-bottom:1px solid var(--line); display:flex; gap:5px; align-items:center; flex-wrap:wrap; }
   .transport .sep { width:1px; height:20px; background:var(--line); margin:0 4px; flex:0 0 auto; }
@@ -140,7 +127,7 @@
   #exportBtn:hover:not(:disabled) { filter:brightness(1.08); }
 
   /* active toggle (Detect Intro, Precount, Scroll mode) */
-  .transport button.toggle.on { background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:600; }
+  .transport button.toggle.on { background:color-mix(in srgb, var(--accent) 20%, transparent); color:var(--accent-hi); border-color:color-mix(in srgb, var(--accent) 60%, transparent); font-weight:600; }
   /* precount/scroll-mode show a tiny value next to the icon */
   #precountBtn .lbl, #scrollModeBtn .lbl, #snapBtn .lbl { display:inline; font-size:11px; font-weight:600; }
   /* Manual loop bounds: a compact labelled group next to the Loop button. */
@@ -206,6 +193,8 @@
   .tpgroup .reset { font-size:11px; opacity:.55; min-width:22px; }
   .tpgroup .reset.active { opacity:1; border-color:var(--accent); color:var(--accent); }
   .tpgroup .ratio { font-size:11px; color:var(--muted); min-width:38px; text-align:right; }
+  .mastervol input[type=range] { width:96px; accent-color:var(--accent); cursor:pointer; margin:0 2px; }
+  .mastervol .unit { min-width:44px; font-variant-numeric:tabular-nums; }
 
   /* single load zone */
   #dropzone { flex:1; min-width:280px; border:1.5px dashed var(--line); border-radius:8px; padding:10px 14px; color:var(--muted); text-align:center; transition:.15s; }
@@ -406,7 +395,7 @@
   #rightpane::-webkit-scrollbar { width:8px; height:8px; }
   #rightpane::-webkit-scrollbar-track { background:var(--bg-secondary,#1e1e1e); border-radius:4px; }
   #rightpane::-webkit-scrollbar-thumb { background:var(--accent); border-radius:4px; }
-  #rightpane::-webkit-scrollbar-thumb:hover { background:#1ed760; }
+  #rightpane::-webkit-scrollbar-thumb:hover { background:var(--accent-hi); }
   #rightpane::-webkit-scrollbar-corner { background:var(--bg-secondary,#1e1e1e); }
   /* Firefox */
   #rightpane { scrollbar-width:thin; scrollbar-color:var(--accent) var(--bg-secondary,#1e1e1e); }
@@ -475,7 +464,7 @@
   .mixer-tabs .mtab { background:var(--panel); border:1px solid var(--line); color:var(--muted);
     padding:6px 12px; border-radius:7px; cursor:pointer; font-size:13px; font-weight:600; }
   .mixer-tabs .mtab:hover { border-color:var(--accent); color:var(--text); }
-  .mixer-tabs .mtab.on { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .mixer-tabs .mtab.on { background:var(--bg-tertiary); color:var(--text); border-color:var(--accent); box-shadow:inset 0 -2px 0 var(--accent); }
 
   /* Tab content swap: #editor is the Mixer tab; .tabview are Chords/Lyrics.
      The transport bar stays shared/visible in every tab. */
@@ -553,7 +542,7 @@
     border-radius:5px; font-size:11px; padding:3px 4px; }
   .rec-lctrl .rec-input-row { display:flex; align-items:center; gap:6px; }
   .rec-lctrl .input-level-meter { flex:1; height:6px; background:var(--bg); border-radius:3px; overflow:hidden; }
-  .rec-lctrl .input-level-fill { height:100%; width:0%; background:linear-gradient(90deg,#3ddc84,#e6d24a,#ff5252); transition:width .05s; }
+  .rec-lctrl .input-level-fill { height:100%; width:0%; background:linear-gradient(90deg,#4b82c8,#e6d24a,#e5534b); transition:width .05s; }
   .rec-lctrl .monitor-control { display:flex; align-items:center; gap:4px; color:var(--muted); font-size:11px; }
   .rec-lctrl .monitor-slider { width:48px; }
   .rec-lctrl .rec-fx-row { display:flex; align-items:center; gap:5px; font-size:11px; color:var(--muted); }
@@ -688,9 +677,9 @@
   <!-- Internal mixer tabs: Mixer / Chords / Lyrics. The transport bar below is
        SHARED across tabs; only the content area swaps (body[data-tab]). -->
   <div id="mixerTabs" class="mixer-tabs">
-    <button class="mtab on" data-tab="mixer">🎚 Mixer</button>
-    <button class="mtab" data-tab="chords">🎵 Chords</button>
-    <button class="mtab" data-tab="lyrics">🎤 Lyrics</button>
+    <button class="mtab on" data-tab="mixer"><i class="fa-solid fa-sliders"></i> Mixer</button>
+    <button class="mtab" data-tab="chords"><i class="fa-solid fa-guitar"></i> Chords</button>
+    <button class="mtab" data-tab="lyrics"><i class="fa-solid fa-align-left"></i> Lyrics</button>
   </div>
 </header>
 
@@ -702,10 +691,10 @@
 
 <div class="transport">
   <!-- Transport: Play pulses with the metronome/precount; Stop red; Record reserved red -->
-  <button id="playBtn" disabled title="Play / Pause"><span class="ico">▶</span></button>
-  <button id="fromStartBtn" disabled title="Play from the Start marker (with count-in)"><span class="ico">⚑</span></button>
-  <button id="stopBtn" disabled title="Stop and rewind to start"><span class="ico">■</span></button>
-  <button id="loopBtn" class="toggle" disabled title="Loop — hold Shift and drag on the ruler or a waveform to set the region, then enable looping"><span class="ico">🔁</span></button>
+  <button id="playBtn" disabled title="Play / Pause"><span class="ico"><i class="fa-solid fa-play"></i></span></button>
+  <button id="fromStartBtn" disabled title="Play from the Start marker (with count-in)"><span class="ico"><i class="fa-solid fa-flag"></i></span></button>
+  <button id="stopBtn" disabled title="Stop and rewind to start"><span class="ico"><i class="fa-solid fa-stop"></i></span></button>
+  <button id="loopBtn" class="toggle" disabled title="Loop — hold Shift and drag on the ruler or a waveform to set the region, then enable looping"><span class="ico"><i class="fa-solid fa-repeat"></i></span></button>
   <span class="loop-fields">
     <span class="loop-label">Loop</span>
     <input id="loopAInput" class="loop-input" type="text" inputmode="text" placeholder="start"
@@ -716,15 +705,15 @@
     <button id="loopClearBtn" class="loop-clear" title="Clear the loop">✕</button>
   </span>
   <button id="recordBtn" disabled title="Record (arm a track first)"><span class="dot"></span></button>
-  <button id="addTrackBtn" disabled title="Add a recording track"><span class="ico">＋</span></button>
+  <button id="addTrackBtn" disabled title="Add a recording track"><span class="ico"><i class="fa-solid fa-plus"></i></span></button>
   <span class="time" id="latency-value" title="Compensated recording latency" style="min-width:auto"></span>
 
   <span class="sep"></span>
 
   <!-- Intro detection + count-in -->
-  <button id="detectIntroBtn" class="toggle" disabled title="Detect Intro — find the real song start, erase the pre-intro metronome, bake a count-in into the metronome track"><span class="ico">🔍</span></button>
-  <button id="precountBtn" class="toggle" disabled title="Count-in beats to play: Off → 2 → 4 → 8"><span class="ico">⏱</span><span class="lbl">Off</span></button>
-  <button id="stopMetroBtn" class="toggle" disabled title="Metronome stop — the click stops at this position, the tracks keep playing. Click = set/remove at the playhead (Ctrl-click a track to place it)."><span class="ico">⏹</span></button>
+  <button id="detectIntroBtn" class="toggle" disabled title="Detect Intro — find the real song start, erase the pre-intro metronome, bake a count-in into the metronome track"><span class="ico"><i class="fa-solid fa-forward-step"></i></span></button>
+  <button id="precountBtn" class="toggle" disabled title="Count-in beats to play: Off → 2 → 4 → 8"><span class="ico"><i class="fa-solid fa-stopwatch"></i></span><span class="lbl">Off</span></button>
+  <button id="stopMetroBtn" class="toggle" disabled title="Metronome stop — the click stops at this position, the tracks keep playing. Click = set/remove at the playhead (Ctrl-click a track to place it)."><span class="ico"><i class="fa-solid fa-circle-stop"></i></span></button>
 
   <span class="sep"></span>
 
@@ -751,12 +740,21 @@
 
   <span class="time" id="time">0.00 / 0.00</span>
 
+  <span class="sep"></span>
+
+  <!-- Master volume: every track and the metronome; double-click resets to 0 dB -->
+  <span class="tpgroup mastervol" title="Master volume — all tracks and the metronome (this browser). Double-click to reset to 0 dB. Does not change exports.">
+    <span class="lab">Master</span>
+    <input id="masterVol" type="range" min="0" max="150" step="1" value="100" aria-label="Master volume">
+    <span id="masterVolVal" class="unit">0.0 dB</span>
+  </span>
+
   <!-- push the right-hand group out; it wraps as ONE block when space is tight -->
   <span class="spacer"></span>
 
   <!-- Focus button: opens the enlarged Chords-grid / Lyrics popup. Shown only on
        the Chords and Lyrics tabs (the mixer-only view controls hide there). -->
-  <button id="focusBtn" class="labeled" title="Stage View — open the current tab (Chords / Lyrics) full-size in a separate always-on-top window you can drag to your stage screen. Falls back to a full-page view when the browser does not support detached windows."><span class="ico">⤢</span><span class="lbl" id="focusBtnLbl">Stage View</span></button>
+  <button id="focusBtn" class="labeled" title="Stage View — open the current tab (Chords / Lyrics) full-size in a separate always-on-top window you can drag to your stage screen. Falls back to a full-page view when the browser does not support detached windows."><span class="ico"><i class="fa-solid fa-up-right-and-down-left-from-center"></i></span><span class="lbl" id="focusBtnLbl">Stage View</span></button>
   <!-- Hidden trigger so chord-display.js initGridPopup() wires the popup's
        close/overlay/ESC handlers (it keys off this id). #focusBtn opens it. -->
   <button id="chord-grid-view-btn" style="display:none" aria-hidden="true"></button>
@@ -764,8 +762,8 @@
   <!-- View controls (scroll mode + zoom + export) — Mixer tab only. -->
   <div class="trgroup right" id="viewControls">
     <!-- View: scroll mode + zoom -->
-    <button id="snapBtn" class="toggle on" title="Snap to beat: ON — loop bounds and markers land on the nearest beat (hold Alt to ignore for one drag)"><span class="ico">🧲</span><span class="lbl">Snap</span></button>
-    <button id="scrollModeBtn" class="toggle on" title="Scroll mode: Manual → Page → Center"><span class="ico">⊕</span><span class="lbl">Center</span></button>
+    <button id="snapBtn" class="toggle on" title="Snap to beat: ON — loop bounds and markers land on the nearest beat (hold Alt to ignore for one drag)"><span class="ico"><i class="fa-solid fa-magnet"></i></span><span class="lbl">Snap</span></button>
+    <button id="scrollModeBtn" class="toggle on" title="Scroll mode: Manual → Page → Center"><span class="ico"><i class="fa-solid fa-crosshairs"></i></span><span class="lbl">Center</span></button>
     <span class="zoomctl">
       <span class="zlab">H</span>
       <span class="zgroup">
@@ -783,9 +781,9 @@
     <span class="sep"></span>
 
     <!-- Export (placeholder, wired later) -->
-    <button id="premixBtn" disabled title="Pre-mix: mixes the tracks that are playing (mute, solo, MIDI instead of audio) again, into a copy with independent tracks"><span class="ico">🎚</span></button>
-    <button id="midiBtn" disabled title="MIDI tracks: download the MIDI of the song, create or rebuild the tracks"><span class="ico">♪</span></button>
-    <button id="exportBtn" disabled title="Export mix (tracks + metronome with count-in / start / stop)"><span class="ico">⤓</span></button>
+    <button id="premixBtn" disabled title="Pre-mix: mixes the tracks that are playing (mute, solo, MIDI instead of audio) again, into a copy with independent tracks"><span class="ico"><i class="fa-solid fa-sliders"></i></span></button>
+    <button id="midiBtn" disabled title="MIDI tracks: download the MIDI of the song, create or rebuild the tracks"><span class="ico"><i class="fa-solid fa-music"></i></span></button>
+    <button id="exportBtn" disabled title="Export mix (tracks + metronome with count-in / start / stop)"><span class="ico"><i class="fa-solid fa-download"></i></span></button>
   </div>
 </div>
 

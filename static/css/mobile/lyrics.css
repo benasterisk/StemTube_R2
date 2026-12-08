@@ -220,8 +220,8 @@
 
 .mobile-chord-box {
     position: absolute;
-    background: rgba(29, 185, 84, 0.25);
-    border: 1px solid rgba(29, 185, 84, 0.6);
+    background: rgba(75, 130, 200, 0.25);
+    border: 1px solid rgba(75, 130, 200, 0.6);
     border-radius: 6px;
     padding: 8px;
     text-align: center;
@@ -230,7 +230,7 @@
 }
 
 .mobile-chord-box:active {
-    background: rgba(29, 185, 84, 0.5);
+    background: rgba(75, 130, 200, 0.5);
     transform: scale(0.95);
 }
 
@@ -563,7 +563,7 @@
     height: 12px;
     background: var(--mobile-primary);
     border-radius: 50%;
-    box-shadow: 0 0 8px rgba(29, 185, 84, 0.6);
+    box-shadow: 0 0 8px rgba(75, 130, 200, 0.6);
 }
 
 /* ================================================
@@ -691,7 +691,7 @@
     bottom: 0;
     background: linear-gradient(90deg,
             var(--mobile-primary) 0%,
-            rgba(29, 185, 84, 0.8) 100%);
+            rgba(75, 130, 200, 0.8) 100%);
     transition: width 0.1s linear;
     pointer-events: none;
 }

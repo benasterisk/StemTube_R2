@@ -1017,6 +1017,27 @@ def detect_intro(extraction_id):
         return jsonify({"error": str(e)}), 500
 
 
+@poc_mixer_bp.route('/poc-mixer/state/<path:extraction_id>', methods=['GET', 'PUT'])
+@api_login_required
+def mixer_state(extraction_id):
+    """The caller's saved mixer settings for this song (pitch, tempo, track levels, loop...).
+
+    Keyed by (user, video_id), so the desktop mixer and the mobile mixer, which name the
+    same song with different extraction ids, share one record across devices.
+    GET returns {"state": {...} | null}; PUT takes the state object as the JSON body.
+    """
+    from core.downloads_db import get_mixer_state, save_mixer_state
+    row = _resolve_download_row(current_user.id, extraction_id)
+    if not row or not row.get('video_id'):
+        return jsonify({"error": "extraction not found in your records"}), 404
+    if request.method == 'GET':
+        return jsonify({"state": get_mixer_state(current_user.id, row['video_id'])})
+    state = request.get_json(silent=True)
+    if not save_mixer_state(current_user.id, row['video_id'], state):
+        return jsonify({"error": "invalid or oversized state"}), 400
+    return jsonify({"ok": True})
+
+
 @poc_mixer_bp.route('/poc-mixer/metro_instruments', methods=['GET'])
 @api_login_required
 def metro_instruments():

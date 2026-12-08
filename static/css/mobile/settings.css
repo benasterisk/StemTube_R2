@@ -45,11 +45,11 @@
 }
 
 .mobile-status-badge.available i {
-    color: #28a745;
+    color: #5b93cf;
 }
 
 .mobile-status-badge.available .mobile-status-value {
-    color: #28a745;
+    color: #5b93cf;
 }
 
 .mobile-status-badge.unavailable {
@@ -209,7 +209,7 @@
 
 .mobile-download-option i {
     font-size: 20px;
-    color: var(--mobile-primary, #1db954);
+    color: var(--mobile-primary, #4b82c8);
     width: 24px;
     text-align: center;
 }
@@ -261,7 +261,7 @@
 }
 
 .mobile-toast-success {
-    border-left: 3px solid #28a745;
+    border-left: 3px solid #5b93cf;
 }
 
 .mobile-toast-error {
@@ -269,7 +269,7 @@
 }
 
 .mobile-toast-info {
-    border-left: 3px solid var(--mobile-primary, #1db954);
+    border-left: 3px solid var(--mobile-primary, #4b82c8);
 }
 
 /* ========================================
@@ -287,7 +287,7 @@
 }
 
 .mobile-export-btn {
-    color: var(--mobile-primary, #1db954);
+    color: var(--mobile-primary, #4b82c8);
 }
 
 .mobile-export-modal {
@@ -466,18 +466,18 @@
 
 /* Play button in library item */
 .mobile-library-actions .play-btn {
-    background: rgba(29, 185, 84, 0.15);
-    border: 1px solid rgba(29, 185, 84, 0.3);
+    background: rgba(75, 130, 200, 0.15);
+    border: 1px solid rgba(75, 130, 200, 0.3);
     border-radius: 8px;
     padding: 8px 12px;
-    color: #1db954;
+    color: #4b82c8;
     font-size: 14px;
     cursor: pointer;
     transition: all 0.2s ease;
 }
 
 .mobile-library-actions .play-btn:active {
-    background: rgba(29, 185, 84, 0.3);
+    background: rgba(75, 130, 200, 0.3);
 }
 
 .mobile-library-actions .play-btn i {
@@ -769,7 +769,7 @@
 }
 
 .save-offline-btn:active {
-    background: rgba(29, 185, 84, 0.2);
+    background: rgba(75, 130, 200, 0.2);
 }
 
 .save-offline-btn.cached {
@@ -799,7 +799,7 @@
 }
 
 .mobile-library-actions .save-offline-btn:active {
-    background: rgba(29, 185, 84, 0.2);
+    background: rgba(75, 130, 200, 0.2);
 }
 
 .mobile-library-actions .save-offline-btn.cached {
@@ -880,8 +880,8 @@
 
 .lyrics-dialog-field input:focus {
     outline: none;
-    border-color: var(--mobile-primary, #1DB954);
-    box-shadow: 0 0 0 2px rgba(29, 185, 84, 0.2);
+    border-color: var(--mobile-primary, #4b82c8);
+    box-shadow: 0 0 0 2px rgba(75, 130, 200, 0.2);
 }
 
 .lyrics-dialog-field input::placeholder {
@@ -916,13 +916,13 @@
 }
 
 .lyrics-dialog-btn.primary {
-    background: var(--mobile-primary, #1DB954);
-    border-color: var(--mobile-primary, #1DB954);
+    background: var(--mobile-primary, #4b82c8);
+    border-color: var(--mobile-primary, #4b82c8);
     color: #fff;
 }
 
 .lyrics-dialog-btn.primary:active {
-    background: var(--mobile-primary-dark, #148a3c);
+    background: var(--mobile-primary-dark, #3a6aa8);
 }
 
 .lyrics-dialog-cancel {
@@ -931,13 +931,13 @@
 }
 
 .lyrics-dialog-lrclib-timing {
-    background: rgba(29, 185, 84, 0.15);
-    border-color: rgba(29, 185, 84, 0.4);
-    color: #1db954;
+    background: rgba(75, 130, 200, 0.15);
+    border-color: rgba(75, 130, 200, 0.4);
+    color: #4b82c8;
 }
 
 .lyrics-dialog-lrclib-timing:active {
-    background: rgba(29, 185, 84, 0.25);
+    background: rgba(75, 130, 200, 0.25);
 }
 
 .lyrics-dialog-btn:disabled {
@@ -953,8 +953,8 @@
 }
 
 .lyrics-dialog-search {
-    background: var(--mobile-primary, #1DB954);
-    border-color: var(--mobile-primary, #1DB954);
+    background: var(--mobile-primary, #4b82c8);
+    border-color: var(--mobile-primary, #4b82c8);
     color: #fff;
 }
 
@@ -991,7 +991,7 @@
 }
 
 .lyrics-dialog-track.selected {
-    background: rgba(29, 185, 84, 0.1);
+    background: rgba(75, 130, 200, 0.1);
 }
 
 .lyrics-dialog-track-radio {
@@ -1003,7 +1003,7 @@
 }
 
 .lyrics-dialog-track.selected .lyrics-dialog-track-radio {
-    color: var(--mobile-primary, #1DB954);
+    color: var(--mobile-primary, #4b82c8);
 }
 
 .lyrics-dialog-track-info {
@@ -1051,8 +1051,8 @@
 }
 
 .lyrics-dialog-track-badge.badge-synced {
-    background: rgba(76, 175, 80, 0.2);
-    color: #4caf50;
+    background: rgba(91, 147, 207, 0.2);
+    color: #5b93cf;
 }
 
 .lyrics-dialog-track-badge.badge-plain {
@@ -1076,7 +1076,7 @@
 
 .lyrics-dialog-spinner i {
     font-size: 1.1rem;
-    color: var(--mobile-primary, #1DB954);
+    color: var(--mobile-primary, #4b82c8);
 }
 
 /* Spectrum color picker (mobile) */
@@ -1150,8 +1150,8 @@
 }
 
 .preset-pastille.active .preset-pastille-dot {
-    border-color: var(--mobile-primary, #1DB954);
-    box-shadow: 0 0 0 2px var(--mobile-primary, #1DB954);
+    border-color: var(--mobile-primary, #4b82c8);
+    box-shadow: 0 0 0 2px var(--mobile-primary, #4b82c8);
 }
 
 .preset-pastille-label {
@@ -1193,5 +1193,5 @@
 .mobile-library-actions .lib-btn-primary:active { filter: brightness(0.9); color: #fff; }
 .mobile-library-actions .lib-btn.remove-btn { color: #ff6b6b; border-color: rgba(220, 53, 69, 0.35); }
 .mobile-library-actions .lib-btn.remove-btn:active { background: rgba(220, 53, 69, 0.2); color: #dc3545; }
-.mobile-library-actions .lib-btn.save-offline-btn.cached { background: rgba(29, 185, 84, 0.18); color: var(--mobile-primary); border-color: var(--mobile-primary); }
+.mobile-library-actions .lib-btn.save-offline-btn.cached { background: rgba(75, 130, 200, 0.18); color: var(--mobile-primary); border-color: var(--mobile-primary); }
 .mobile-library-actions .lib-btn:disabled { opacity: 0.6; cursor: not-allowed; }

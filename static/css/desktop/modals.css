@@ -101,7 +101,7 @@
 }
 
 .acceptance-section {
-    background-color: rgba(29, 185, 84, 0.1);
+    background-color: rgba(75, 130, 200, 0.1);
     border: 1px solid var(--accent-color);
 }
 
@@ -609,26 +609,26 @@ body.disclaimer-active #disclaimerModal {
 
 /* Play button in download items */
 .item-button.play-button {
-    background-color: rgba(29, 185, 84, 0.15);
-    color: #1db954;
-    border-color: rgba(29, 185, 84, 0.3);
+    background-color: rgba(75, 130, 200, 0.15);
+    color: #4b82c8;
+    border-color: rgba(75, 130, 200, 0.3);
 }
 
 .item-button.play-button:hover {
-    background-color: rgba(29, 185, 84, 0.25);
-    border-color: rgba(29, 185, 84, 0.5);
+    background-color: rgba(75, 130, 200, 0.25);
+    border-color: rgba(75, 130, 200, 0.5);
 }
 
 /* Play button in library items */
 .library-action-button.play-library-button {
-    background-color: rgba(29, 185, 84, 0.15);
-    color: #1db954;
-    border-color: rgba(29, 185, 84, 0.3);
+    background-color: rgba(75, 130, 200, 0.15);
+    color: #4b82c8;
+    border-color: rgba(75, 130, 200, 0.3);
 }
 
 .library-action-button.play-library-button:hover {
-    background-color: rgba(29, 185, 84, 0.25);
-    border-color: rgba(29, 185, 84, 0.5);
+    background-color: rgba(75, 130, 200, 0.25);
+    border-color: rgba(75, 130, 200, 0.5);
 }
 
 /* Utility Classes */

@@ -263,6 +263,12 @@ class MobileApp {
         this.socket.on('extraction_error', (data) => this.onExtractionError(data));
         this.socket.on('lyrics_progress', (data) => this.onLyricsProgress(data));
 
+        // Leaving or backgrounding the app: send the pending mixer settings now
+        window.addEventListener('pagehide', () => this.flushSongState());
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') this.flushSongState();
+        });
+
         // iOS: reconnect socket when app returns to foreground
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible' && this.socket && !this.socket.connected) {
@@ -464,62 +470,72 @@ class MobileApp {
             uploadBtn.addEventListener('click', () => fileInput.click());
             fileInput.addEventListener('change', (e) => this.handleFileUpload(e));
         }
+        const extractAllBtn = document.getElementById('mobileExtractAllBtn');
+        if (extractAllBtn) extractAllBtn.addEventListener('click', () => this.openBatchExtraction());
     }
 
     async handleFileUpload(event) {
-        const file = event.target.files[0];
-        if (!file) return;
+        // Several files may be picked at once: they are uploaded one after the other
+        const files = Array.from(event.target.files || []);
+        event.target.value = ''; // Reset file input
+        if (!files.length) return;
+        if (this.uploadInProgress) {
+            this.showToast('An upload is already running', 'warning');
+            return;
+        }
+        this.uploadInProgress = true;
 
         const progressContainer = document.getElementById('mobileUploadProgress');
         const progressFill = document.getElementById('mobileUploadProgressFill');
         const progressText = document.getElementById('mobileUploadProgressText');
-
         if (progressContainer) progressContainer.style.display = 'block';
 
-        const formData = new FormData();
-        formData.append('file', file);
-
-        const xhr = new XMLHttpRequest();
-
-        xhr.upload.addEventListener('progress', (e) => {
-            if (e.lengthComputable) {
-                const percent = Math.round((e.loaded / e.total) * 100);
-                if (progressFill) progressFill.style.width = percent + '%';
-                if (progressText) progressText.textContent = `Uploading... ${percent}%`;
-            }
-        });
-
-        xhr.addEventListener('load', async () => {
-            if (progressContainer) progressContainer.style.display = 'none';
-            if (progressFill) progressFill.style.width = '0%';
-            event.target.value = ''; // Reset file input
-
-            if (xhr.status === 200) {
-                try {
-                    const data = JSON.parse(xhr.responseText);
-                    this.showToast(`Uploaded: ${data.title || file.name}`, 'success');
-                    await this.loadLibrary(); // Refresh library
-                } catch (e) {
-                    this.showToast('Upload successful', 'success');
-                    await this.loadLibrary();
+        const total = files.length;
+        const failed = [];
+        for (let i = 0; i < total; i++) {
+            const file = files[i];
+            const prefix = total > 1 ? `${i + 1}/${total}: ` : '';
+            const result = await this.uploadOneFile(file, (frac) => {
+                if (progressFill) progressFill.style.width = `${((i + frac) / total) * 100}%`;
+                if (progressText) {
+                    progressText.textContent = frac < 1
+                        ? `Uploading ${prefix}${file.name} (${Math.round(frac * 100)}%)`
+                        : `Converting ${prefix}${file.name}`;
                 }
-            } else {
-                try {
-                    const data = JSON.parse(xhr.responseText);
-                    this.showToast(`Upload failed: ${data.error || 'Unknown error'}`, 'error');
-                } catch (e) {
-                    this.showToast(`Upload failed: HTTP ${xhr.status}`, 'error');
-                }
-            }
-        });
+            });
+            if (!result.ok) failed.push(`${file.name}: ${result.error}`);
+            await this.loadLibrary();
+        }
 
-        xhr.addEventListener('error', () => {
-            if (progressContainer) progressContainer.style.display = 'none';
-            this.showToast('Upload failed: Network error', 'error');
-        });
+        if (progressContainer) progressContainer.style.display = 'none';
+        if (progressFill) progressFill.style.width = '0%';
+        this.uploadInProgress = false;
 
-        xhr.open('POST', '/api/upload-file');
-        xhr.send(formData);
+        if (!failed.length) {
+            this.showToast(total > 1 ? `${total} files uploaded` : `Uploaded: ${files[0].name}`, 'success');
+        } else {
+            this.showToast(`${total - failed.length} of ${total} uploaded. Failed: ${failed.join('; ')}`, 'error');
+        }
+    }
+
+    uploadOneFile(file, onProgress) {
+        return new Promise((resolve) => {
+            const formData = new FormData();
+            formData.append('file', file);
+            const xhr = new XMLHttpRequest();
+            xhr.upload.addEventListener('progress', (e) => {
+                if (e.lengthComputable) onProgress(e.loaded / e.total);
+            });
+            xhr.addEventListener('load', () => {
+                let data = {};
+                try { data = JSON.parse(xhr.responseText); } catch (e) { /* non-JSON reply */ }
+                if (xhr.status === 200 && !data.error) resolve({ ok: true });
+                else resolve({ ok: false, error: data.error || `HTTP ${xhr.status}` });
+            });
+            xhr.addEventListener('error', () => resolve({ ok: false, error: 'Network error' }));
+            xhr.open('POST', '/api/upload-file');
+            xhr.send(formData);
+        });
     }
 
     // Show toast notification for mobile
@@ -562,6 +578,7 @@ class MobileApp {
             };
             localStorage.setItem('mobileAppState', JSON.stringify(state));
             console.log('[State] Saved:', state);
+            if (this.currentPage === 'mixer') this.scheduleSongStateSave();
         } catch (error) {
             console.warn('[State] Failed to save:', error);
         }
@@ -638,6 +655,9 @@ class MobileApp {
                             this.syncTempoValue(tempoRatio);
                             this.setTempo(tempoRatio);
                         }
+
+                        // Settings saved on the server (this or another device) win
+                        await this.loadSongState();
 
                         // Show mixer navigation button
                         const nav = document.getElementById('mobileNavMixer');
@@ -1554,7 +1574,45 @@ class MobileApp {
         this.primaryStemContainer.style.display = this.twoStemCheckbox.checked ? 'block' : 'none';
     }
 
+    // Every My Library song that shows an Extract button, queued with one set of options
+    openBatchExtraction() {
+        const rows = document.querySelectorAll('#mobileLibraryList .mobile-library-item');
+        const items = Array.from(rows)
+            .filter(row => row.querySelector('.extract-btn') && row.__libraryItem && row.__libraryItem.file_path)
+            .map(row => row.__libraryItem);
+        if (!items.length) {
+            this.showToast('Every song is already extracted or still downloading', 'info');
+            return;
+        }
+        if (!this.extractionModal) {
+            this.runBatchExtraction(items, {});
+            return;
+        }
+        this.openExtractionModal(items[0]);
+        this.batchExtractionItems = items;
+        if (this.extractionTitleEl) this.extractionTitleEl.textContent = items.length === 1 ? '1 song' : `${items.length} songs`;
+        if (this.extractionPathEl) this.extractionPathEl.textContent = items.map(it => it.title || 'Untitled').join(' · ');
+        const heading = this.extractionModal.querySelector('h2');
+        if (heading) heading.textContent = 'Extract All';
+    }
+
+    async runBatchExtraction(items, config) {
+        this.showToast(`Queueing ${items.length} extraction${items.length === 1 ? '' : 's'}…`, 'info');
+        const counts = { queued: 0, existing: 0, busy: 0, failed: 0 };
+        for (const item of items) {
+            const outcome = await this.startExtractionRequest(item, config, { quiet: true });
+            counts[outcome] = (counts[outcome] || 0) + 1;
+        }
+        const parts = [`${counts.queued} queued`];
+        if (counts.existing) parts.push(`${counts.existing} already extracted`);
+        if (counts.busy) parts.push(`${counts.busy} already running`);
+        if (counts.failed) parts.push(`${counts.failed} failed`);
+        this.showToast(`Extraction: ${parts.join(', ')}`, counts.failed ? 'error' : 'success');
+        await this.loadLibrary();
+    }
+
     openExtractionModal(item) {
+        this.batchExtractionItems = null;
         if (!this.extractionModal) {
             // fallback: no modal available, run extraction directly
             this.startExtractionRequest(item);
@@ -2132,6 +2190,12 @@ class MobileApp {
         };
 
         this.closeExtractionModal();
+        if (this.batchExtractionItems) {
+            const items = this.batchExtractionItems;
+            this.batchExtractionItems = null;
+            await this.runBatchExtraction(items, config);
+            return;
+        }
         await this.startExtractionRequest(this.currentExtractionItem, config);
     }
 
@@ -2877,10 +2941,13 @@ class MobileApp {
         this.openExtractionModal(item);
     }
 
-    async startExtractionRequest(item, config = {}) {
+    // options.quiet (batch): no alerts, no library reload; resolves with the outcome
+    // ('queued', 'existing', 'busy' or 'failed')
+    async startExtractionRequest(item, config = {}, options = {}) {
+        const quiet = Boolean(options.quiet);
         if (!item || !item.file_path) {
-            alert('Please wait for the download to finish before extracting.');
-            return;
+            if (!quiet) alert('Please wait for the download to finish before extracting.');
+            return 'failed';
         }
 
         const fallbackStems = Array.isArray(item.selected_stems) && item.selected_stems.length
@@ -2913,13 +2980,13 @@ class MobileApp {
             const libraryItem = this.findLibraryItem(downloadId, item.video_id);
 
             if (data.in_progress && data.extraction_id === 'in_progress') {
-                alert(data.message || 'Extraction already running by another user. We will refresh when it completes.');
+                if (!quiet) alert(data.message || 'Extraction already running by another user. We will refresh when it completes.');
                 if (libraryItem) {
                     this.updateStatusPill(libraryItem, 'queued', 'Queued', 'Waiting for existing extraction...');
                     this.updateProgressElements(libraryItem, 0, 'Waiting...');
                 }
-                this.loadLibrary();
-                return;
+                if (!quiet) this.loadLibrary();
+                return 'busy';
             }
 
             if (libraryItem) {
@@ -2931,15 +2998,19 @@ class MobileApp {
             }
 
             if (data.existing) {
+                if (quiet) return 'existing';
                 alert(data.message || 'Stems already available. Added to your library.');
                 await this.loadLibrary();
-                return;
+                return 'existing';
             }
 
+            if (quiet) return 'queued';
             alert('Extraction started! This card will update as it processes.');
             await this.loadLibrary();
+            return 'queued';
         } catch (error) {
-            alert('Extraction failed: ' + error.message);
+            if (!quiet) alert('Extraction failed: ' + error.message);
+            return 'failed';
         }
     }
 
@@ -2990,6 +3061,7 @@ class MobileApp {
 
             if (!this.audioContext) await this.initAudioContext();
             await this.loadMixerData(data, { showLoader: false, extractionId: id });
+            await this.loadSongState();
 
             const nav = document.getElementById('mobileNavMixer');
             if (nav) nav.style.display = 'flex';
@@ -3031,6 +3103,9 @@ class MobileApp {
 
     async performMixerCleanup() {
         console.log('[Cleanup] ========== Starting COMPLETE mixer cleanup ==========');
+        // Save the outgoing song's settings while its stems still exist
+        this.flushSongState();
+        this._songStateReady = false;
 
         // Stop playback animation FIRST
         this.stopPlaybackAnimation();
@@ -3080,6 +3155,8 @@ class MobileApp {
             this.setChordDiagramMessage(DEFAULT_CHORD_MESSAGE);
         }
         // reset mixer metadata to avoid stale reloads
+        this._songStateReady = false;
+        this._songState = null;
         this.currentExtractionId = null;
         this.currentExtractionVideoId = null;
         this.currentExtractionData = null;
@@ -3099,6 +3176,9 @@ class MobileApp {
      */
     async lightMixerCleanup() {
         console.log('[Cleanup] Light cleanup (preserving AudioContext)');
+        // Save the outgoing song's settings while its stems still exist
+        this.flushSongState();
+        this._songStateReady = false;
 
         // Stop playback
         this.stopPlaybackAnimation();
@@ -3325,6 +3405,9 @@ class MobileApp {
             e.target.nextElementSibling.textContent = p;
             this.setPan(name, p / 100);
         });
+        div.querySelectorAll('.mobile-track-slider').forEach(el => {
+            el.addEventListener('change', () => this.scheduleSongStateSave());
+        });
         
         // Reflect the engine's real state instead of blind-toggling the class: the
         // metronome starts muted, so a blind toggle would light the button up while
@@ -3338,17 +3421,20 @@ class MobileApp {
         muteBtn.addEventListener('click', () => {
             this.toggleMute(name);
             syncMute();
+            this.scheduleSongStateSave();
         });
         
         div.querySelector('.solo-btn').addEventListener('click', () => {
             this.toggleSolo(name);
             this.updateSoloButtons();
+            this.scheduleSongStateSave();
         });
         
         container.appendChild(div);
     }
 
     setupMixerControls() {
+        this.setupMasterVolume();
         // Setup play/stop buttons for all three tabs (Mix, Chords, Lyrics)
         const playBtnIds = ['mobilePlayBtn', 'mobilePlayBtnChords', 'mobilePlayBtnLyrics'];
         const stopBtnIds = ['mobileStopBtn', 'mobileStopBtnChords', 'mobileStopBtnLyrics'];
@@ -4192,6 +4278,139 @@ class MobileApp {
         }
         this.playbackPosition = this.currentTime;
         this.lastAudioTime = this.audioContext ? this.audioContext.currentTime : null;
+    }
+
+    // Master volume (0…1.5 linear gain on the engine's master bus, kept per browser)
+    setupMasterVolume() {
+        const slider = document.getElementById('mobileMasterVol');
+        const label = document.getElementById('mobileMasterVolVal');
+        if (!slider || !window.MobilePOC) return;
+        const engine = MobilePOC.engine;
+        const show = (g) => {
+            if (label) label.textContent = g <= 0.001 ? '-∞ dB' : `${(20 * Math.log10(g)).toFixed(1)} dB`;
+        };
+        const set = (g) => { engine.setMasterVolume(g); slider.value = Math.round(g * 100); show(g); };
+        set(engine.masterVolume());
+        slider.addEventListener('input', () => {
+            engine.setMasterVolume(slider.value / 100);
+            show(slider.value / 100);
+        });
+        if (label) label.addEventListener('dblclick', () => set(1));
+    }
+
+    // ── Per-song mixer settings, saved on the server (shared with the desktop mixer) ──
+    // GET/PUT /poc-mixer/state/<extraction_id>: one record per user and song holding
+    // pitch, tempo (as a ratio: the two mixers round the base BPM differently), track
+    // volume/pan/mute/solo and the playhead. Fields only the desktop uses (zoom, loop,
+    // count-in) are kept as they are.
+    _songStateEnabled() {
+        return Boolean(this.currentExtractionId) && !window.JAM_GUEST_MODE && navigator.onLine;
+    }
+
+    async loadSongState() {
+        this._songStateReady = false;
+        this._songState = null;
+        const id = this.currentExtractionId;
+        if (!this._songStateEnabled()) return;
+        let st = null;
+        try {
+            const res = await fetch('/poc-mixer/state/' + encodeURIComponent(id));
+            if (res.ok) st = (await res.json()).state;
+        } catch (e) { /* offline: nothing to restore */ }
+        if (id !== this.currentExtractionId) return;   // another song was opened meanwhile
+        this._songState = (st && typeof st === 'object') ? st : {};
+        if (st && typeof st === 'object') this.applySongState(st);
+        this._songStateReady = true;
+    }
+
+    applySongState(st) {
+        if (st.tracks && window.MobilePOC) {
+            Object.entries(st.tracks).forEach(([name, t]) => {
+                if (!this.stems[name] || !t) return;
+                if (typeof t.vol === 'number') MobilePOC.setVol(name, Math.max(0, Math.min(VOLUME_MAX_GAIN, t.vol)));
+                if (typeof t.pan === 'number') MobilePOC.setPan(name, Math.max(-1, Math.min(1, t.pan)));
+                MobilePOC.setMute(name, !!t.muted);
+                MobilePOC.setSolo(name, !!t.solo);
+            });
+            this.syncTrackControls();
+        }
+        if (typeof st.pitchSemitones === 'number') {
+            this.currentPitchShift = st.pitchSemitones;
+            this.syncPitchValue(st.pitchSemitones);
+            this.setPitch(st.pitchSemitones);
+        }
+        let ratio = st.tempoRatio;
+        if (typeof ratio !== 'number' && typeof st.bpmTarget === 'number' && st.bpmBase > 0) {
+            ratio = st.bpmTarget / st.bpmBase;
+        }
+        if (typeof ratio === 'number' && ratio > 0) {
+            this.syncTempoValue(ratio);
+            this.setTempo(ratio);
+        }
+        if (typeof st.pos === 'number' && st.pos > 0 && st.pos < (this.duration || Infinity)) {
+            this.currentTime = st.pos;
+            this.seek(st.pos);
+        }
+    }
+
+    // Reflect the engine's per-stem state on the track rows
+    syncTrackControls() {
+        document.querySelectorAll('#mobileTracksContainer .mobile-track').forEach(row => {
+            const volEl = row.querySelector('.volume-slider');
+            const name = volEl && volEl.dataset.track;
+            const s = name && this.stems[name];
+            if (!s) return;
+            volEl.value = Math.round(gainToSlider(s.vol));
+            volEl.nextElementSibling.textContent = Math.round(s.vol * 100) + '%';
+            const panEl = row.querySelector('.pan-slider');
+            if (panEl) {
+                panEl.value = Math.round((s.pan || 0) * 100);
+                panEl.nextElementSibling.textContent = panEl.value;
+            }
+            const muteBtn = row.querySelector('.mute-btn');
+            if (muteBtn) muteBtn.classList.toggle('active', !!s.muted);
+        });
+        this.updateSoloButtons();
+    }
+
+    scheduleSongStateSave() {
+        if (!this._songStateReady || !this._songStateEnabled()) return;
+        clearTimeout(this._songStateTimer);
+        this._songStateTimer = setTimeout(() => this.flushSongState(), 1000);
+        this._songStatePending = true;
+    }
+
+    flushSongState() {
+        clearTimeout(this._songStateTimer);
+        if (!this._songStatePending || !this._songStateReady || !this._songStateEnabled()) return;
+        this._songStatePending = false;
+        const tracks = Object.assign({}, (this._songState && this._songState.tracks) || {});
+        Object.values(this.stems).forEach(s => {
+            tracks[s.name] = { muted: !!s.muted, solo: !!s.solo, vol: s.vol, pan: s.pan || 0 };
+        });
+        const prev = this._songState || {};
+        const state = Object.assign({}, prev, {
+            tracks,
+            pitchSemitones: this.currentPitchShift,
+            tempoRatio: this.originalBPM > 0 ? this.currentBPM / this.originalBPM : 1,
+            pos: this.currentTime || 0
+        });
+        // Only a real change is sent (with a new savedAt): re-sending unchanged settings
+        // would overwrite a newer change made on another device. The playhead alone
+        // does not count.
+        const content = (st) => {
+            const { pos, savedAt, label, ...rest } = st || {};
+            return JSON.stringify(rest);
+        };
+        if (content(state) === content(prev)) return;
+        state.savedAt = Date.now();
+        this._songState = state;
+        fetch('/poc-mixer/state/' + encodeURIComponent(this.currentExtractionId), {
+            method: 'PUT',
+            keepalive: true,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(state)
+        }).catch(() => {});
     }
 
     setVolume(name, vol) {
@@ -6721,7 +6940,7 @@ class MobileApp {
         const scale = (drawHeight / 2) / peakAmp;
         const ratio = data.length / width;
 
-        ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--mobile-primary').trim() || '#1DB954';
+        ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--mobile-primary').trim() || '#4b82c8';
         ctx.globalAlpha = 0.6;
 
         for (let i = 0; i < width; i++) {

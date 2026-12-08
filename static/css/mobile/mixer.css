@@ -18,9 +18,9 @@
     top: 10px;
     height: 40px;
     border-radius: 8px;
-    border: 1px solid rgba(29, 185, 84, 0.4);
-    background: rgba(29, 185, 84, 0.16);
-    color: #1db954;
+    border: 1px solid rgba(75, 130, 200, 0.4);
+    background: rgba(75, 130, 200, 0.16);
+    color: #4b82c8;
     font-weight: 600;
     display: flex;
     flex-direction: column;
@@ -32,8 +32,8 @@
 }
 
 .mobile-chord-segment.active {
-    background: rgba(29, 185, 84, 0.35);
-    border-color: #1db954;
+    background: rgba(75, 130, 200, 0.35);
+    border-color: #4b82c8;
     transform: scale(1.02);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
 }
@@ -1063,3 +1063,13 @@
     /* Full color fill applied via inline style in JS */
 }
 
+
+/* Master volume row under the Tempo / Key triggers (Mix tab) */
+.mobile-master-volume {
+    padding: 4px 16px 2px;
+}
+.mobile-master-volume .mobile-track-value {
+    min-width: 52px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}

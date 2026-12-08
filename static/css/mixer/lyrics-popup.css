@@ -97,7 +97,7 @@
 .lyrics-popup-overlay .karaoke-line.past { opacity: 0.35; }
 .lyrics-popup-overlay .karaoke-line.active {
     transform: scale(1.04);
-    text-shadow: 0 0 24px rgba(29, 185, 84, 0.25);
+    text-shadow: 0 0 24px rgba(75, 130, 200, 0.25);
 }
 
 /* The size slider must scale the CHARACTERS. karaoke.css sizes words in

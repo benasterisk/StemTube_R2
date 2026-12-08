@@ -185,85 +185,124 @@ function performSearch() {
 }
 
 // File upload functions
-let selectedFile = null;
+// Several files can be picked or dropped at once; they are sent one after the
+// other (one /api/upload-file request each) so the server converts and analyses
+// them in turn and one bad file does not stop the others.
+const UPLOAD_EXTENSIONS = ['.mp3', '.wav', '.flac', '.m4a', '.aac', '.ogg', '.wma',
+    '.mp4', '.avi', '.mkv', '.mov', '.webm'];
+let selectedFiles = [];
+let uploadInProgress = false;
 
-function handleFileSelection(file) {
-    selectedFile = file;
+function isUploadableFile(file) {
+    const name = file.name.toLowerCase();
+    return UPLOAD_EXTENSIONS.some(ext => name.endsWith(ext));
+}
+
+function handleFileSelection(fileList) {
+    if (uploadInProgress) {
+        showToast('An upload is already running', 'warning');
+        return;
+    }
+    const files = Array.from(fileList);
+    const accepted = files.filter(isUploadableFile);
+    const skipped = files.length - accepted.length;
+    if (skipped > 0) {
+        showToast(`${skipped} file(s) skipped: unsupported format`, 'warning');
+    }
+    if (accepted.length === 0) {
+        clearFileSelection();
+        return;
+    }
+    selectedFiles = accepted;
     document.getElementById('fileUploadArea').style.display = 'none';
     document.getElementById('fileSelectedInfo').style.display = 'flex';
-    document.getElementById('selectedFileName').textContent = file.name;
+    const nameEl = document.getElementById('selectedFileName');
+    if (accepted.length === 1) {
+        nameEl.textContent = accepted[0].name;
+        nameEl.title = accepted[0].name;
+    } else {
+        nameEl.textContent = `${accepted.length} files selected`;
+        nameEl.title = accepted.map(f => f.name).join('\n');
+    }
 }
 
 function clearFileSelection() {
-    selectedFile = null;
+    selectedFiles = [];
     document.getElementById('fileInput').value = '';
     document.getElementById('fileUploadArea').style.display = 'flex';
     document.getElementById('fileSelectedInfo').style.display = 'none';
     document.getElementById('uploadProgress').style.display = 'none';
+    document.getElementById('uploadProgressFill').style.width = '0%';
 }
 
-function uploadFile() {
-    if (!selectedFile) {
+// Upload one file; resolves with {ok, error}
+function uploadSingleFile(file, onProgress) {
+    return new Promise((resolve) => {
+        const formData = new FormData();
+        formData.append('file', file);
+        const xhr = new XMLHttpRequest();
+
+        xhr.upload.addEventListener('progress', (e) => {
+            if (e.lengthComputable) onProgress(e.loaded / e.total);
+        });
+        xhr.addEventListener('load', () => {
+            let data = {};
+            try { data = JSON.parse(xhr.responseText); } catch (e) { /* non-JSON reply */ }
+            if (xhr.status === 200 && !data.error) {
+                resolve({ ok: true });
+            } else {
+                resolve({ ok: false, error: data.error || `HTTP ${xhr.status}` });
+            }
+        });
+        xhr.addEventListener('error', () => resolve({ ok: false, error: 'Network error' }));
+
+        xhr.open('POST', '/api/upload-file');
+        xhr.setRequestHeader('X-CSRF-Token', getCsrfToken());
+        xhr.send(formData);
+    });
+}
+
+async function uploadFile() {
+    if (!selectedFiles.length) {
         showToast('No file selected', 'error');
         return;
     }
+    if (uploadInProgress) return;
+    uploadInProgress = true;
 
-    const formData = new FormData();
-    formData.append('file', selectedFile);
-
-    // Show progress
+    const files = selectedFiles.slice();
+    const total = files.length;
+    const fill = document.getElementById('uploadProgressFill');
+    const text = document.getElementById('uploadProgressText');
     document.getElementById('fileSelectedInfo').style.display = 'none';
     document.getElementById('uploadProgress').style.display = 'block';
-    document.getElementById('uploadProgressText').textContent = 'Uploading...';
 
-    const xhr = new XMLHttpRequest();
+    const failed = [];
+    for (let i = 0; i < total; i++) {
+        const file = files[i];
+        const prefix = total > 1 ? `File ${i + 1}/${total}: ${file.name}` : file.name;
+        text.textContent = `Uploading ${prefix}`;
+        const result = await uploadSingleFile(file, (frac) => {
+            fill.style.width = `${((i + frac) / total) * 100}%`;
+            text.textContent = frac < 1
+                ? `Uploading ${prefix} (${Math.round(frac * 100)}%)`
+                : `Converting ${prefix}`;
+        });
+        if (!result.ok) failed.push(`${file.name}: ${result.error}`);
+        fill.style.width = `${((i + 1) / total) * 100}%`;
+        // Show each song as soon as it is in, not only at the end
+        loadDownloads();
+    }
 
-    xhr.upload.addEventListener('progress', (e) => {
-        if (e.lengthComputable) {
-            const percentComplete = (e.loaded / e.total) * 100;
-            document.getElementById('uploadProgressFill').style.width = percentComplete + '%';
-            document.getElementById('uploadProgressText').textContent = `Uploading... ${Math.round(percentComplete)}%`;
-        }
-    });
-
-    xhr.addEventListener('load', () => {
-        if (xhr.status === 200) {
-            try {
-                const data = JSON.parse(xhr.responseText);
-                if (data.error) {
-                    showToast(`Upload error: ${data.error}`, 'error');
-                    clearFileSelection();
-                } else {
-                    showToast('File uploaded successfully!', 'success');
-                    clearFileSelection();
-                    // Refresh downloads list to show the uploaded file
-                    loadDownloads();
-                    // Switch to Downloads tab
-                    switchToTab('downloads');
-                }
-            } catch (e) {
-                showToast('Error processing server response', 'error');
-                clearFileSelection();
-            }
-        } else {
-            try {
-                const data = JSON.parse(xhr.responseText);
-                showToast(`Upload failed: ${data.error || 'Unknown error'}`, 'error');
-            } catch (e) {
-                showToast(`Upload failed: HTTP ${xhr.status}`, 'error');
-            }
-            clearFileSelection();
-        }
-    });
-
-    xhr.addEventListener('error', () => {
-        showToast('Upload failed: Network error', 'error');
-        clearFileSelection();
-    });
-
-    xhr.open('POST', '/api/upload-file');
-    xhr.setRequestHeader('X-CSRF-Token', getCsrfToken());
-    xhr.send(formData);
+    uploadInProgress = false;
+    clearFileSelection();
+    const done = total - failed.length;
+    if (failed.length === 0) {
+        showToast(total > 1 ? `${total} files uploaded` : 'File uploaded', 'success');
+    } else {
+        showToast(`${done} of ${total} uploaded. Failed: ${failed.join('; ')}`, 'error');
+    }
+    if (done > 0) switchToTab('downloads');
 }
 
 // Helper function to get the best thumbnail URL
@@ -576,7 +615,50 @@ function startDownload() {
 }
 
 // Extraction Modal Functions
+// Songs queued together from the My Library selection (null = single song)
+let batchExtractionItems = null;
+
+// Selected My Library songs that can be extracted: downloaded, not extracted yet
+// (an "Extract Stems" button), not already extracted by someone else.
+function getSelectedExtractableItems() {
+    const items = [];
+    let skipped = 0;
+    document.querySelectorAll('#downloadsContainer .user-item-checkbox:checked').forEach(cb => {
+        const row = cb.closest('.download-item');
+        const btn = row && row.querySelector('.extract-button');
+        const extractable = btn && btn.dataset.filePath && !btn.disabled
+            && !btn.classList.contains('loading')
+            && !btn.classList.contains('extracted')
+            && !btn.classList.contains('grant-access');
+        if (!extractable) {
+            skipped++;
+            return;
+        }
+        items.push({
+            download_id: btn.dataset.downloadId,
+            title: btn.dataset.title,
+            audio_path: btn.dataset.filePath,
+            video_id: btn.dataset.videoId
+        });
+    });
+    return { items, skipped };
+}
+
+function openBatchExtractionModal() {
+    const { items, skipped } = getSelectedExtractableItems();
+    if (items.length === 0) {
+        showToast('None of the selected songs needs extracting (already extracted or still downloading)', 'info');
+        return;
+    }
+    openExtractionModal('', items.length === 1 ? '1 song' : `${items.length} songs`, '', '');
+    batchExtractionItems = items;
+    const pathEl = document.getElementById('extractionPath');
+    pathEl.textContent = items.map(it => it.title).join(' · ')
+        + (skipped ? `  (${skipped} selected song(s) skipped: already extracted or not ready)` : '');
+}
+
 function openExtractionModal(downloadId, title, filePath, videoId) {
+    batchExtractionItems = null;
     console.log('[EXTRACTION MODAL] Opening modal with:', {
         downloadId,
         title,
@@ -732,6 +814,16 @@ function startExtraction() {
         return;
     }
 
+    if (batchExtractionItems) {
+        runBatchExtraction(batchExtractionItems, {
+            model_name: modelName,
+            selected_stems: selectedStems,
+            two_stem_mode: twoStemMode,
+            primary_stem: primaryStem
+        });
+        return;
+    }
+
     // Use video_id from the extraction item (passed from the download)
     const video_id = currentExtractionItem.video_id || "";
 
@@ -811,6 +903,63 @@ function startExtraction() {
         console.error('[START EXTRACTION] Fetch error:', error);
         showToast('Error adding extraction', 'error');
     });
+}
+
+// Queue the same extraction settings for several songs. Requests go out one by
+// one so the server queue keeps the order of the list; the server runs them in turn.
+async function runBatchExtraction(items, settings) {
+    batchExtractionItems = null;
+    document.getElementById('extractionModal').style.display = 'none';
+    showToast(`Queueing ${items.length} extraction${items.length === 1 ? '' : 's'}...`, 'info');
+
+    let queued = 0, existing = 0, busy = 0;
+    const failed = [];
+    for (const item of items) {
+        try {
+            const response = await fetch('/api/extractions', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': getCsrfToken()
+                },
+                body: JSON.stringify({
+                    ...settings,
+                    audio_path: item.audio_path,
+                    video_id: item.video_id || '',
+                    title: item.title,
+                    force_reextract: false
+                })
+            });
+            const data = await response.json();
+            if (!response.ok || data.error) {
+                failed.push(`${item.title}: ${data.error || response.status}`);
+            } else if (data.in_progress) {
+                busy++;
+            } else if (data.existing) {
+                existing++;
+            } else {
+                queued++;
+                if (data.extraction_id && item.video_id) {
+                    const row = document.querySelector(`#downloadsContainer .download-item[data-video-id="${item.video_id}"]`);
+                    if (row) row.setAttribute('data-extraction-id', data.extraction_id);
+                }
+            }
+        } catch (error) {
+            failed.push(`${item.title}: ${error.message}`);
+        }
+    }
+
+    const parts = [`${queued} queued`];
+    if (existing) parts.push(`${existing} already extracted`);
+    if (busy) parts.push(`${busy} already running`);
+    if (failed.length) parts.push(`${failed.length} failed (${failed.join('; ')})`);
+    showToast(`Extraction: ${parts.join(', ')}`, failed.length ? 'error' : 'success');
+    if (busy) startExtractionPolling();
+
+    const selectAll = document.getElementById('selectAllUserDownloads');
+    if (selectAll) selectAll.checked = false;
+    switchToTab('downloads');
+    loadDownloads();
 }
 
 // Download and Extraction Management

@@ -265,13 +265,13 @@
 
 /* NOW: the whole bar lights its edge, the beat pops */
 .chord-grid-measure:has(.chord-grid-beat.active) {
-    border-left-color: #1db954;
-    background: rgba(29, 185, 84, 0.06);
+    border-left-color: #4b82c8;
+    background: rgba(75, 130, 200, 0.06);
 }
 .chord-grid-beat.active {
-    background: rgba(29, 185, 84, 0.22);
-    border-color: #1db954;
-    box-shadow: 0 0 0 2px rgba(29, 185, 84, 0.25), 0 0 22px rgba(29, 185, 84, 0.25);
+    background: rgba(75, 130, 200, 0.22);
+    border-color: #4b82c8;
+    box-shadow: 0 0 0 2px rgba(75, 130, 200, 0.25), 0 0 22px rgba(75, 130, 200, 0.25);
     transform: scale(1.03);
 }
 
@@ -358,7 +358,7 @@
 }
 
 .transport-btn.export {
-    background: linear-gradient(135deg, #1db954, #1ed760);
+    background: linear-gradient(135deg, #4b82c8, #6496d6);
     color: white;
     border: none;
     padding: 8px 16px;
@@ -372,7 +372,7 @@
 }
 
 .transport-btn.export:hover {
-    background: linear-gradient(135deg, #1ed760, #1db954);
+    background: linear-gradient(135deg, #6496d6, #4b82c8);
     transform: translateY(-1px);
 }
 
@@ -476,7 +476,7 @@
 
 .export-input:focus {
     outline: none;
-    border-color: #1db954;
+    border-color: #4b82c8;
 }
 
 .export-extension {
@@ -522,7 +522,7 @@
 
 .export-progress-fill {
     height: 100%;
-    background: linear-gradient(90deg, #1db954, #1ed760);
+    background: linear-gradient(90deg, #4b82c8, #6496d6);
     width: 0%;
     transition: width 0.3s ease;
 }
@@ -562,7 +562,7 @@
 }
 
 .export-btn-primary {
-    background: #1db954;
+    background: #4b82c8;
     border: none;
     color: white;
     display: flex;
@@ -572,7 +572,7 @@
 }
 
 .export-btn-primary:hover {
-    background: #1ed760;
+    background: #6496d6;
 }
 
 .export-btn-primary:disabled {

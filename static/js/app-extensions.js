@@ -1033,7 +1033,7 @@ function updateLogsStatusDisplay(enabled, level) {
             indicator.style.background = '#dc3545';
             text.textContent = 'Logs Disabled';
         } else {
-            indicator.style.background = '#28a745';
+            indicator.style.background = '#5b93cf';
             text.textContent = `Logs Enabled (${level} level)`;
         }
     }
@@ -1063,7 +1063,7 @@ function updateLogsPresetButtons(config) {
         if (activeBtn) {
             activeBtn.classList.add('active');
             const color = activePreset === 'disabled' ? '#dc3545' :
-                         activePreset === 'production' ? '#28a745' : '#ffc107';
+                         activePreset === 'production' ? '#5b93cf' : '#ffc107';
             activeBtn.style.background = `${color}20`;
         }
     }
@@ -1181,7 +1181,7 @@ async function saveBrowserLoggingConfig() {
             updateLogsPresetButtons(config);
 
             if (messageDiv) {
-                messageDiv.innerHTML = '<span style="color: #28a745;">✓ Configuration saved! Changes apply on next page load.</span>';
+                messageDiv.innerHTML = '<span style="color: #5b93cf;">✓ Configuration saved! Changes apply on next page load.</span>';
                 messageDiv.style.display = 'block';
             }
 
@@ -1266,4 +1266,4 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Initialize Jam Session (with delay to ensure socket is connected)
     setTimeout(initJamSession, 1000);
-});
+});

@@ -3,7 +3,7 @@
 
 // One distinct colour per stem (accent green reserved for metronome+drums emphasis).
 const STEM_COLORS = {
-  metronome: "#3ddc84",  // green  (click track)
+  metronome: "#9fb3c8",  // light slate (click track)
   drums:     "#ff7a59",  // orange
   bass:      "#5b8def",  // blue
   vocals:    "#e85d9e",  // pink

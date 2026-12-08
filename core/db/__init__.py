@@ -10,6 +10,7 @@ Submodules:
     cleanup     – Startup integrity checks
     user_views  – Per-user view management (remove from list)
     recordings  – User recording CRUD (multi-track recording feature)
+    mixer_states – Per-user, per-song mixer settings (pitch, tempo, track levels)
 """
 
 from core.db.connection import (
@@ -48,4 +49,7 @@ from core.db.recordings import (
     init_recordings_table,
     create_recording, list_recordings, get_recording,
     rename_recording, delete_recording,
+)
+from core.db.mixer_states import (
+    init_mixer_states_table, get_mixer_state, save_mixer_state,
 )

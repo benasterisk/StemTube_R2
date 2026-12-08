@@ -115,7 +115,7 @@
       var mid = h / 2, amp = h * 0.46;
       var buf = rec.audioBuffer, data = buf.getChannelData(0), N = data.length, sr = buf.sampleRate;
       var start = rec.startOffset || 0;
-      var color = rec.saved ? "#2ecc71" : "#ff5d5d";   // green if saved, red otherwise
+      var color = rec.saved ? "#5b93cf" : "#ff5d5d";   // blue if saved, red otherwise
 
       // dim spacer before the clip start (visible part only)
       var startX = V.timeToX(start) - sx;

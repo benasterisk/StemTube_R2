@@ -109,8 +109,8 @@
 }
 
 .mobile-rec-instrument.selected {
-    border-color: var(--mobile-primary, #1DB954);
-    color: var(--mobile-primary, #1DB954);
+    border-color: var(--mobile-primary, #4b82c8);
+    color: var(--mobile-primary, #4b82c8);
     background: rgba(var(--accent-rgb, 29, 185, 84), 0.1);
 }
 
@@ -138,7 +138,7 @@
 .mobile-rec-level-fill {
     height: 100%;
     width: 0%;
-    background: var(--mobile-primary, #1DB954);
+    background: var(--mobile-primary, #4b82c8);
     border-radius: 3px;
     transition: width 0.05s linear;
 }
@@ -159,7 +159,7 @@
 
 .mobile-rec-monitor-slider {
     flex: 1;
-    accent-color: var(--mobile-primary, #1DB954);
+    accent-color: var(--mobile-primary, #4b82c8);
 }
 
 .mobile-rec-monitor-val {
@@ -484,7 +484,7 @@
 }
 
 .mobile-rec-debleed-status.complete {
-    color: var(--mobile-primary, #1DB954);
+    color: var(--mobile-primary, #4b82c8);
 }
 
 .mobile-rec-debleed-status i {
@@ -524,12 +524,12 @@
 }
 
 .mobile-rec-keep-btn {
-    background: var(--mobile-primary, #1DB954);
+    background: var(--mobile-primary, #4b82c8);
     color: #fff;
 }
 
 .mobile-rec-keep-btn:active {
-    background: var(--mobile-primary-dark, #148a3c);
+    background: var(--mobile-primary-dark, #3a6aa8);
 }
 
 .mobile-rec-another-btn {
@@ -540,8 +540,8 @@
     width: 100%;
     padding: 12px;
     background: transparent;
-    color: var(--mobile-primary, #1DB954);
-    border: 1px solid var(--mobile-primary, #1DB954);
+    color: var(--mobile-primary, #4b82c8);
+    border: 1px solid var(--mobile-primary, #4b82c8);
     border-radius: var(--mobile-radius, 8px);
     font-size: 14px;
     cursor: pointer;

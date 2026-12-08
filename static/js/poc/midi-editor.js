@@ -207,7 +207,7 @@ const MidiEditor = {
     const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const bg = this._css("--bg", "#15171c"), line = this._css("--line", "#2c313b"),
           text = this._css("--text", "#e7ebf0"), muted = this._css("--muted", "#5a6472"),
-          accent = this._css("--accent", "#3ddc84");
+          accent = this._css("--accent", "#6496d6");
     const col = (typeof stemColor === "function") ? stemColor(this.name) : accent;
     this.top = Math.max(0, Math.min(this.top, Math.max(0, this.rows.length - this._visRows())));
     this.t0 = Math.max(0, this.t0);

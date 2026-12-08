@@ -75,7 +75,7 @@ function tick(){
   rafId=requestAnimationFrame(tick);
 }
 function setPlayBtn(playing){
-  $("#playBtn").innerHTML = playing ? '<span class="ico">⏸</span>' : '<span class="ico">▶</span>';
+  $("#playBtn").innerHTML = playing ? '<span class="ico"><i class="fa-solid fa-pause"></i></span>' : '<span class="ico"><i class="fa-solid fa-play"></i></span>';
 }
 
 // If a mic recording is in progress, finalize it (stops the MediaRecorder, draws
@@ -149,7 +149,7 @@ $("#fromStartBtn").onclick=()=>{ if(engine.playing){ engine.stop(); if(rafId) ca
 
 // Scroll-mode tri-toggle: Manual → Page → Center → (cycle).
 const SCROLL_MODES = ["manual", "page", "center"];
-const SCROLL_LABELS = { manual:'<span class="ico">✕</span><span class="lbl">Manual</span>', page:'<span class="ico">⏭</span><span class="lbl">Page</span>', center:'<span class="ico">⊕</span><span class="lbl">Center</span>' };
+const SCROLL_LABELS = { manual:'<span class="ico"><i class="fa-solid fa-hand"></i></span><span class="lbl">Manual</span>', page:'<span class="ico"><i class="fa-solid fa-forward-step"></i></span><span class="lbl">Page</span>', center:'<span class="ico"><i class="fa-solid fa-crosshairs"></i></span><span class="lbl">Center</span>' };
 function setScrollMode(mode, remember){
   view.scrollMode = mode;
   // Only a click on the button records a preference; an auto-switch to "manual"
@@ -264,3 +264,18 @@ engine.loadWorklet().then(ok=>{ if(!ok) UI.status("Tempo/pitch disabled (insecur
 
 // friend-v2: load the extraction the iframe was opened with (?extraction_id=…).
 Loader.loadExtraction(window.EXTRACTION_ID, window.EXTRACTION_INFO && window.EXTRACTION_INFO.title);
+
+// ── Master volume (transport) ────────────────────────────────────────────────
+// Linear gain 0…1.5 on the master bus (before the limiter), kept per browser.
+(function wireMasterVolume(){
+  const slider = document.getElementById("masterVol");
+  const label = document.getElementById("masterVolVal");
+  if(!slider) return;
+  const show = (g) => {
+    label.textContent = g <= 0.001 ? "-∞ dB" : `${(20 * Math.log10(g)).toFixed(1)} dB`;
+  };
+  const set = (g) => { engine.setMasterVolume(g); slider.value = Math.round(g * 100); show(g); };
+  set(engine.masterVolume());
+  slider.addEventListener("input", () => { engine.setMasterVolume(slider.value / 100); show(slider.value / 100); });
+  slider.addEventListener("dblclick", () => set(1));
+})();

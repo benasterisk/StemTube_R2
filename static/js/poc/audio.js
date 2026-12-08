@@ -45,7 +45,7 @@ class AudioEngine {
       // The limiter (a compressor configured as a brick-wall limiter) lets the
       // metronome be pushed loud (up to 3×) WITHOUT clipping/distortion: peaks
       // above ~ -1 dBFS are caught with a near-instant attack instead of wrapping.
-      this.master = this.ctx.createGain(); this.master.gain.value = 1.0;
+      this.master = this.ctx.createGain(); this.master.gain.value = this.masterVolume();
       this.limiter = this.ctx.createDynamicsCompressor();
       // Tuned (measured) so a ×3 metronome gets LOUDER (RMS ~+60%) without clipping:
       // a short release avoids "ducking" the brief click, a 1 ms attack still walls
@@ -59,6 +59,22 @@ class AudioEngine {
       this.limiter.connect(this.ctx.destination);
     }
     return this.ctx;
+  }
+  // Master volume (0 … 1.5 linear gain, 1 = unity), shared by every song and kept per
+  // browser. It sits before the limiter, so pushing it above 1 cannot clip.
+  masterVolume(){
+    if(this._masterVol == null){
+      const saved = parseFloat(localStorage.getItem('stemtube_master_volume'));
+      this._masterVol = Number.isFinite(saved) ? Math.min(1.5, Math.max(0, saved)) : 1.0;
+    }
+    return this._masterVol;
+  }
+  setMasterVolume(v){
+    this._masterVol = Math.min(1.5, Math.max(0, Number(v) || 0));
+    try { localStorage.setItem('stemtube_master_volume', String(this._masterVol)); } catch(e) {}
+    if(this.master && this.ctx){
+      this.master.gain.setTargetAtTime(this._masterVol, this.ctx.currentTime, 0.015);
+    }
   }
   // Where stems connect (master bus). Falls back to destination if not built yet.
   _out(){ return this.master || this.ctx.destination; }

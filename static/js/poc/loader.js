@@ -59,6 +59,8 @@ const Loader = {
     this._label = label || (window.EXTRACTION_INFO && window.EXTRACTION_INFO.title) || job;
     // Re-apply any saved per-track controls / zoom / playhead for THIS job (keyed by
     // extraction_id), then sync the DOM widgets so the UI reflects the restored state.
+    // The server copy (other browser / phone) replaces the local one when newer.
+    await SessionState.pull(job);
     SessionState.apply(job, this.view, this.engine);
     SessionState.syncControls(this.view, this.engine);
     if(window.TempoPitch) TempoPitch.load(meta);

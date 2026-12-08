@@ -719,11 +719,11 @@
 /* =========================== */
 
 .track.metronome-track {
-    border-top: 2px solid rgba(76, 175, 80, 0.3);
+    border-top: 2px solid rgba(91, 147, 207, 0.3);
 }
 
 .track.metronome-track .track-title {
-    color: #4CAF50;
+    color: #5b93cf;
 }
 
 .resolution-buttons {

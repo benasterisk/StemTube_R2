@@ -53,10 +53,13 @@ const TempoPitch = {
     // was saved for a song with this same base BPM. A target saved without a base (older
     // entries) or against another song's base is dropped: it would silently time-stretch
     // this song to that other tempo.
-    if(typeof this._pendingTarget==="number" && this._pendingBase===this.bpmBase){
+    // tempoRatio (also written by the mobile mixer) wins; bpmTarget is the older form.
+    if(typeof this._pendingRatio==="number"){
+      this.bpmTarget=Math.round(this.bpmBase*this._pendingRatio);
+    } else if(typeof this._pendingTarget==="number" && this._pendingBase===this.bpmBase){
       this.bpmTarget=this._pendingTarget;
     }
-    this._pendingTarget=undefined; this._pendingBase=undefined;
+    this._pendingTarget=undefined; this._pendingBase=undefined; this._pendingRatio=undefined;
     if(typeof this._pendingPitch==="number"){ this.pitchSemitones=this._pendingPitch; this._pendingPitch=undefined; }
     this.apply();           // push to engine
     this.updateDisplay(true);
