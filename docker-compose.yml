@@ -1,0 +1,18 @@
+# StemTube via Docker. Usage: see docs/DOCKER_TAILSCALE.md
+services:
+  stemtube:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        TORCH_VARIANT: ${TORCH_VARIANT:-cpu}
+    image: stemtube:latest
+    container_name: stemtube
+    restart: unless-stopped
+    # Only on the host itself: reach it from the tailnet through `tailscale serve`
+    ports:
+      - "127.0.0.1:5011:5011"
+    volumes:
+      - ./data:/data
+    environment:
+      - TZ=Europe/Ljubljana

@@ -68,3 +68,6 @@ logs/*.log.*
 *.db.bak
 *.bak
 *.bak.*
+
+# Docker runtime state (docker-compose.yml)
+/data/

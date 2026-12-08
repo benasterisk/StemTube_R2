@@ -1,0 +1,11 @@
+# NVIDIA GPU overlay (needs nvidia-container-toolkit on the host):
+#   TORCH_VARIANT=cu124 docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+services:
+  stemtube:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
