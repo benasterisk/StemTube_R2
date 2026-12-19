@@ -153,6 +153,32 @@ Central anti-circular-dependency hub — all blueprints import from here. Contai
 
 **Mixer = POC engine** (`static/js/poc/`), used by the desktop `/mixer` and, through `static/js/mixer/mobile-poc-engine.js`, by the mobile PWA and jam guests. Modules: `audio.js` (Web Audio engine, SoundTouch worklet, native A/B looping), `timeline.js` (ruler, waveforms, playhead), `mixer.js` (track rows and lane gestures), `loader.js` (prepare → meta → progressive stem loading), `state.js` (per-song session persistence), `tempo.js`, `precount.js`, `loop.js`, `snap.js` (snap-to-beat), `scrub.js` (audible scrubbing), `export.js` (mix export), `main.js`, `mixer-compat.js`, `recording-ui.js`. Server side: `routes/poc_mixer.py` builds a per-user `meta.json` (beats, metronome, waveform peaks) and serves audio; `GET /poc-mixer/meta/<id>` overlays `chords`, `key`, `key_tonic`, `key_mode`, `key_confidence` from the database on every request (the cached `meta.json` stays valid for the audio artifacts only), so a chord regeneration shows up without rebuilding the mixer cache. `Mixer.syncRowHeights` (`mixer.js`) switches track rows under 68 px to a one-line compact control layout (`.lctrl.compact`) and is re-run after a saved vertical zoom is restored.
 
+Tempo and pitch (`audio.js: computeParams`), rules that must hold:
+- **SoundTouch's `tempo` parameter stays at 1.0, always.** The source is read at the tempo
+  ratio (`playbackRate`), slower or faster, and SoundTouch only restores the pitch
+  (`pitch = musical pitch / playbackRate`; the metronome gets `1 / playbackRate`). A worklet
+  node receives and emits 128 frames per quantum: a time-stretch has nowhere to put the
+  difference. The former slow-down path (source at 1.0, SoundTouch tempo < 1) piled the
+  surplus up in the node (clicks after ~20 s, a jump on every tempo change, a silent end of
+  song). Same reason for the jam trim: `setRateTrim` touches the source only.
+- **WebKit (iOS, Safari) gets `processorOptions.cushionQuanta = 16`** (`_stCushionQuanta()`):
+  the nodes take turns computing instead of all missing the 128-frame deadline together.
+  Its 43 ms are added to the jam latency figures (`cushionLatency()`). 0 elsewhere = the
+  original worklet path. Never edit `static/wasm/soundtouch-worklet.js` without running
+  `node tests/soundtouch_worklet_test.js`; a deadline problem cannot be seen in Chrome.
+
+Position, two meanings (`audio.js`): `pos()` is what the sources are READING and drives
+transport, loop, recording and jam; `heardPos()` is what is being HEARD (`pos()` minus
+`heardDelay()`: the SoundTouch node's ~4,850 samples, the WebKit cushion, the device's
+output latency). Anything that must coincide with the music on screen - chords, lyrics, the
+beat pulse, the Stage window - reads `heardPos()`; a new display that reads `pos()` runs a
+quarter of a beat ahead of the sound.
+
+Chord grid (`chord-display.js`, copy in `mobile-app.js`): cell `i + pad` is the i-th REAL
+beat of `beat_times` (`_realToGridTime` / `_gridToRealTime`); never subtract `beat_offset`
+seconds from the clock. `pad` puts the first downbeat on a bar line, and
+`_barPhaseFromChords` moves the bar lines when the chords clearly change on another beat.
+
 Gestures: ruler drag = scrub, click = seek, Shift+drag (ruler or waveform) = loop, Alt = no snap, Alt+click = count-in Start marker, Ctrl/Cmd+click = metronome Stop marker.
 
 Lyrics in the chord views are a `.lyrics-lane` (words absolutely positioned by time, overlap layout in `_layoutLyricsLane`, shared by the Chords tab timeline and the Stage View grid); the Lyrics tab places chord changes over syllables (`KaraokeDisplay.placeChordsOnLyrics`) and re-renders when the chord list changes.

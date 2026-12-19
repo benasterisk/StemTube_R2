@@ -231,6 +231,62 @@ the commits that carry the change.
 - The metronome track starts muted.
 
 ### Fixed
+- **Slowed-down playback no longer degrades** (`static/js/poc/audio.js`, desktop mixer,
+  mobile mixer and jam guests). Slowing down used to leave the source at normal speed and
+  ask SoundTouch to stretch: a node that receives and emits 128 frames per render quantum
+  cannot do that, so the surplus piled up in its output buffer for as long as playback
+  lasted (5 s of audio per stem after 20 s at 80 %). Each quantum moved that whole backlog
+  (clicks and noise once the render deadline was missed, sooner with more stems), any
+  tempo change dropped it (the sound jumped ahead of the playhead, chords and lyrics:
+  2.3 s after 12 s at 80 %) and the end of the song was silent (the last 20 % at 80 %).
+  The source is now read at the tempo ratio in both directions and SoundTouch only
+  restores the pitch, which is what acceleration always did; SoundTouch's own tempo stays
+  at 1.0. Measured in Chromium at 80 % and 50 %: the position heard follows the position
+  shown to the end of the song and through tempo changes.
+- **Clicks and flutter on iOS and in Safari** (`static/wasm/soundtouch-worklet.js`,
+  `_stCushionQuanta()` in `static/js/poc/audio.js`; ported from the desktop edition's macOS
+  work). WebKit renders with a hard 128-frame deadline, and every stem's SoundTouch node
+  computed its sequence in the same render quantum. On WebKit the nodes now take turns, one
+  per quantum, behind a 16-quanta output cushion (43 ms at 48 kHz, identical for every stem
+  and the metronome); other browsers run the original code path, sample for sample
+  (`tests/soundtouch_worklet_test.js` proves the equivalence, run it with Node after any
+  change to the worklet). Jam anchors add that cushion to the device's output latency
+  (`hostOutputLatency()` in `jam-bridge.js`, `outputLatency()` in `mobile-poc-engine.js`).
+- **Jam clock-slaving trim** goes into the source's playback rate only. It was also written
+  into SoundTouch's tempo, which made a guest's sound fall behind its reported position
+  (trim below 1) or drop samples (trim above 1).
+- **Chords light up on their beat** (timeline, carousel and grid view; desktop
+  `static/js/mixer/chord-display.js`, mobile `static/js/mobile-app.js`). The cells' clock
+  was the song time minus `beat_offset` seconds, looked up in a beat list that is already in
+  absolute song time: every chord slid by a fraction of a beat, and the rounding to a cell
+  then showed it up to 0.7 beat early or late depending on the song (0.57 beat early on
+  one, measured). Mobile used a fixed-tempo grid, which also drifted along the song. Now cell
+  `i + pad` is the i-th real beat, and the first downbeat is put on a bar line by padding
+  whole cells (`_loadGridBeats`, `_realToGridTime`, `_gridToRealTime`). Over the 56 songs of
+  the production server, chord changes shown within 0.05 beat of their stored time went from
+  628 to 4,832 of about 6,000; the rest belong to songs whose chords predate the beat-aligned
+  analysis (Reanalyze fixes those). A tap on a cell now seeks to that beat's real time.
+- **Chords, lyrics and the beat pulse follow what is heard** (`AudioEngine.heardPos()` in
+  `static/js/poc/audio.js`, used by `poc/main.js`, `mixer/stage-window.js` and the mobile
+  animation loop). `pos()` is what the sources are reading; that sound comes out of the
+  SoundTouch node about 4,850 samples later (0.10 s at 48 kHz, measured: 102 ms on real
+  drums in Chromium against 101 ms computed), then through the WebKit cushion and the
+  device's output latency. Every display ran that much ahead of the music, 0.13 s on a
+  desktop (a quarter of a beat at 103 BPM), more on a phone. Transport, loop, recording and
+  jam keep `pos()`; the waveform playhead is unchanged.
+- **Bars start where the chords change** (`_barPhaseFromChords`, desktop and mobile). When
+  the detected downbeat is one to three beats off, every change sat mid-bar: the bars are
+  now drawn from the beat that clearly carries most of the changes (half as many again as
+  the detected downbeat, plus five). On the production library, changes sitting on a bar
+  line went from 30 % to 58 % (73 % on "It's Probably Me", which had them on beat 3). The
+  stored downbeats are untouched: the metronome accent and the PDF chart still use them.
+- **Chord carousel: the next chord shows from the first beat of the current one**
+  (`static/js/mixer/chord-display.js`, mobile `static/js/mobile-app.js`). The side cards
+  were picked by beat (previous beat, two beats ahead), so they repeated the current chord
+  until two beats before a change; they now show the nearest different chord on each side.
+  Also fixed: the cards drawn on load, on a Simple/Detailed switch and after a key change
+  (the third chord of the song was shown as "next"; on mobile a beat index was read as a
+  chord index).
 - **Every request could end in a 500 after days of uptime.** The logging
   context swapped the process-wide log record factory on enter and put the
   previous one back on exit; two requests overlapping in two threads restored

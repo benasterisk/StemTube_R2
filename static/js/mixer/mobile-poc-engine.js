@@ -162,6 +162,12 @@
          * (buffer) latency, then to 0.
          */
         outputLatency() {
+            // Plus what our own graph adds on WebKit (the SoundTouch output
+            // cushion, see AudioEngine._stCushionQuanta): the device does not
+            // know about it, and an iPhone would otherwise sound that much late.
+            return this._deviceOutputLatency() + (engine.cushionLatency ? engine.cushionLatency() : 0);
+        },
+        _deviceOutputLatency() {
             const ctx = engine.ctx;
             if (!ctx) return 0;
             const o = (typeof ctx.outputLatency === 'number' && ctx.outputLatency > 0) ? ctx.outputLatency : 0;
@@ -216,6 +222,9 @@
         },
         _measuredOutLat: null,
 
+        /** Song position being heard right now (see AudioEngine.heardPos). */
+        heardPos() { try { return engine.heardPos(); } catch (e) { return 0; } },
+
         get stems() { return engine.stems; },
         get duration() { return engine.duration || 0; },
         get playing() { return !!engine.playing; },
@@ -257,6 +266,18 @@
         setPrecountBeats(n) { if (window.PreCount && PreCount.setBeats) PreCount.setBeats(n); },
 
         unload() { engine.unload(); this.meta = null; view.meta = null; },
+    };
+
+    // Device latency for the DISPLAY (AudioEngine.heardPos): what the browser
+    // reports, else what measureOutputLatency() found (Safari reports nothing).
+    // Never the 120 ms iOS guess of outputLatency(): a chord shown a little early
+    // is readable, one shown late is not.
+    engine.deviceLatencyFn = () => {
+        const ctx = engine.ctx;
+        if (!ctx) return 0;
+        if (typeof ctx.outputLatency === 'number' && ctx.outputLatency > 0) return ctx.outputLatency;
+        if (Bridge._measuredOutLat != null) return Bridge._measuredOutLat;
+        return (typeof ctx.baseLatency === 'number' && ctx.baseLatency > 0) ? ctx.baseLatency : 0;
     };
 
     window.MobilePOC = Bridge;

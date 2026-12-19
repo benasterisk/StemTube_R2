@@ -3,10 +3,22 @@
 //
 // Effect chain per stem:   source(playbackRate) -> soundTouchNode(tempo,pitch) -> gain -> destination
 //
-// Hybrid tempo (exactly like R2):
-//   - acceleration (ratio>1): playbackRate = ratio (native), SoundTouch tempo = 1.0
-//   - slowdown    (ratio<1): playbackRate = 1.0, SoundTouch tempo = ratio
-// Pitch is compensated so the musical pitch follows the chosen semitones.
+// Tempo, in both directions: the SOURCE is read at the tempo ratio (native
+// playbackRate) and SoundTouch only puts the pitch back (pitch = musical pitch /
+// playbackRate). SoundTouch's own tempo stays at 1.0, always.
+//
+// Why never SoundTouch tempo: an AudioWorklet node receives 128 frames and must
+// emit 128 frames per render quantum. A time-stretch changes the number of frames,
+// so the difference has nowhere to go:
+//   - tempo < 1 (the former slow-down path: source at 1.0, SoundTouch tempo = ratio)
+//     produced 1/ratio times more audio than could be played. The surplus piled up
+//     in the node's output FIFO for as long as playback lasted (5 s after 20 s at
+//     0.8), each quantum moved that whole backlog (clicks once the render deadline
+//     was missed), any tempo nudge flushed it (the sound jumped ahead of the
+//     playhead), and what was left when the source ended was never played.
+//   - tempo > 1 starves the node (held samples).
+// A pitch shift keeps frames in = frames out, which is why acceleration never had
+// the problem.
 //
 // METRONOME is special: it must FOLLOW the tempo but NEVER be pitch-shifted.
 // We give it soundTouch pitch = 1.0/playbackRate, which cancels the native
@@ -25,8 +37,8 @@ class AudioEngine {
     this.workletLoaded = false;
 
     // Tempo/pitch state (defaults = no effect)
-    this.playbackRate    = 1.0;  // native source rate (used when accelerating)
-    this.soundTouchTempo = 1.0;  // SoundTouch tempo (used when slowing down)
+    this.playbackRate    = 1.0;  // native source rate = the tempo ratio
+    this.soundTouchTempo = 1.0;  // SoundTouch tempo: always 1.0 (see the header)
     this.soundTouchPitch = 1.0;  // SoundTouch pitch for MUSICAL stems
     this.syncRatio       = 1.0;  // effective song-time progression vs real time
 
@@ -63,6 +75,73 @@ class AudioEngine {
   // Where stems connect (master bus). Falls back to destination if not built yet.
   _out(){ return this.master || this.ctx.destination; }
   sampleRate(){ return this.ctx ? this.ctx.sampleRate : 0; }
+
+  // Output cushion asked from every SoundTouch node (see "Burst scheduling" in
+  // static/wasm/soundtouch-worklet.js). WebKit - Safari on macOS, every browser on
+  // iOS - renders with a hard 128-frame deadline: N stems all computing their
+  // SoundTouch sequence in the same quantum miss it, and playback clicks and
+  // flutters about 11 times a second. 16 quanta (43 ms at 48 kHz, the same for
+  // every stem and the metronome) let the nodes take turns, one per quantum, for up
+  // to 17 tracks. Other engines render bigger blocks and keep 0 = unchanged.
+  _stCushionQuanta(){
+    if(this._stCushion === undefined){
+      const ua = (typeof navigator !== "undefined" && navigator.userAgent) || "";
+      const webkit = /AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg\/|OPR\/|Electron/.test(ua);
+      this._stCushion = webkit ? 16 : 0;
+    }
+    return this._stCushion;
+  }
+  // Delay that cushion adds between "scheduled" and "heard", in seconds (0 outside
+  // WebKit). It is ours, not the device's: ctx.outputLatency does not include it, so
+  // the jam anchors add it (jam-bridge.js, mobile-poc-engine.js outputLatency()).
+  cushionLatency(){
+    if(!this.ctx || !this.workletLoaded) return 0;
+    return this._stCushionQuanta() * 128 / this.ctx.sampleRate;
+  }
+
+  // ── What is HEARD ─────────────────────────────────────────────────────────
+  // pos() is the song position the sources are READING. That sound reaches the
+  // ears later: the SoundTouch node holds about 4850 samples (0.10 s at 48 kHz,
+  // measured, the same count at any sample rate; a little less when the pitch is
+  // raised), WebKit adds its output cushion, then comes the device's own output
+  // latency. A display that must coincide with the music (chords, lyrics, the beat
+  // pulse) reads heardPos(), or it runs a quarter of a beat ahead of the sound.
+  // Transport, loop, recording and jam logic keep pos().
+  static stDelaySamples(pitch){
+    // Measured on the worklet with a ramp (output value = input time), tempo 1.0.
+    const T = [[0.5,4785],[0.63,4988],[0.8,5023],[0.891,4983],[1.0,4851],[1.122,4670],[1.25,4525],[1.5,4300],[2.0,3969]];
+    const p = Math.max(T[0][0], Math.min(T[T.length-1][0], pitch || 1));
+    for(let i=1;i<T.length;i++){
+      if(p <= T[i][0]){
+        const [p0,d0] = T[i-1], [p1,d1] = T[i];
+        return d0 + (d1 - d0) * (p - p0) / (p1 - p0);
+      }
+    }
+    return T[T.length-1][1];
+  }
+  // The device's output latency in seconds. `deviceLatencyFn` lets a host that
+  // knows better (the mobile bridge measures it where Safari reports nothing) answer.
+  deviceOutputLatency(){
+    if(typeof this.deviceLatencyFn === "function"){
+      const v = this.deviceLatencyFn();
+      if(typeof v === "number" && v >= 0) return v;
+    }
+    const c = this.ctx; if(!c) return 0;
+    if(typeof c.outputLatency === "number" && c.outputLatency > 0) return c.outputLatency;
+    return (typeof c.baseLatency === "number" && c.baseLatency > 0) ? c.baseLatency : 0;
+  }
+  // Seconds between "the sources read position p" and "p is heard".
+  heardDelay(){
+    if(!this.ctx) return 0;
+    let d = this.deviceOutputLatency();
+    if(this.workletLoaded) d += AudioEngine.stDelaySamples(this.soundTouchPitch) / this.ctx.sampleRate + this.cushionLatency();
+    return d;
+  }
+  // Song position being heard right now (pos() when stopped).
+  heardPos(){
+    if(!this.playing || !this.ctx) return this.pos();
+    return this.pos(this.ctx.currentTime - this.heardDelay());
+  }
 
   // Load the SoundTouch AudioWorklet once (needs a secure context: localhost/HTTPS).
   async loadWorklet(){
@@ -332,20 +411,20 @@ class AudioEngine {
   // pan: -1 = full left, 0 = center, +1 = full right (StereoPannerNode)
   setPan(name,v){ const s=this.stems[name]; if(!s) return; s.pan=Math.max(-1,Math.min(1,v)); if(s.panNode) s.panNode.pan.value=s.pan; }
 
-  // ── Tempo/pitch math (R2's hybrid method) ─────────────────────────────────
+  // ── Tempo/pitch math ──────────────────────────────────────────────────────
   // Given a tempo ratio (target/base) and pitch in semitones, compute the
-  // native playbackRate, the SoundTouch tempo, the musical SoundTouch pitch,
-  // and the effective sync ratio (song-time progression vs real time).
+  // native playbackRate, the SoundTouch tempo (always 1.0, see the header), the
+  // musical SoundTouch pitch, and the effective sync ratio (song-time
+  // progression vs real time).
   static computeParams(tempoRatio, pitchSemitones){
-    const minR=0.5, maxR=2.0;                          // R2 safe limits
+    const minR=0.5, maxR=2.0;                          // safe limits
     const tempo = Math.max(minR, Math.min(maxR, tempoRatio));
     const pitchRatio = Math.pow(2, (pitchSemitones||0)/12);
-    const isAccel = tempo > 1.0 + 0.001;
-    const playbackRate = isAccel ? tempo : 1.0;
-    const soundTouchTempo = isAccel ? 1.0 : tempo;
-    let soundTouchPitch = pitchRatio / playbackRate;   // musical stems
+    const playbackRate = tempo;                        // slower AND faster: the source does it
+    const soundTouchTempo = 1.0;                       // frames in = frames out
+    let soundTouchPitch = pitchRatio / playbackRate;   // musical stems: undo the rate's pitch change
     soundTouchPitch = Math.max(0.25, Math.min(4.0, soundTouchPitch));
-    const syncRatio = isAccel ? playbackRate : soundTouchTempo;
+    const syncRatio = playbackRate;
     return { playbackRate, soundTouchTempo, soundTouchPitch, syncRatio };
   }
 
@@ -378,7 +457,7 @@ class AudioEngine {
       if(s.source){ try{ s.source.playbackRate.setValueAtTime(this.playbackRate * (this.rateTrim || 1), this.ctx.currentTime); }catch(e){} }
       if(s.soundTouch){
         try{
-          s.soundTouch.parameters.get("tempo").value = this.soundTouchTempo * (this.rateTrim || 1);
+          s.soundTouch.parameters.get("tempo").value = this.soundTouchTempo;
           s.soundTouch.parameters.get("pitch").value = this._stPitchFor(s.name);
           s.soundTouch.parameters.get("rate").value  = 1.0;
         }catch(e){}
@@ -401,6 +480,13 @@ class AudioEngine {
    * third of a semitone and we typically use 0.05%). It multiplies the
    * playback rate on top of the musical tempo, and the position clock uses
    * the same effective ratio so reads stay honest.
+   *
+   * The trim goes into the source's playbackRate ONLY. It used to be written
+   * into SoundTouch's tempo as well, which a node fed in real time cannot
+   * honour (see the header): below 1 the sound fell behind the reported
+   * position a little more every second, above 1 the node ran dry and held
+   * samples. The pitch moves with the trim, by at most a third of a semitone
+   * and typically a thousandth of one.
    */
   setRateTrim(trim){
     const t = Math.max(0.98, Math.min(1.02, Number(trim) || 1));
@@ -411,13 +497,6 @@ class AudioEngine {
     const rate = this.playbackRate * t;
     Object.values(this.stems).forEach(s=>{
       if(s.source){ try{ s.source.playbackRate.setValueAtTime(rate, this.ctx.currentTime); }catch(e){} }
-      if(s.soundTouch){
-        try{
-          // When SoundTouch handles the tempo (slow-down path) the trim goes
-          // into its tempo parameter instead, so pitch stays put.
-          s.soundTouch.parameters.get("tempo").value = this.soundTouchTempo * t;
-        }catch(e){}
-      }
     });
   }
 
@@ -508,8 +587,9 @@ class AudioEngine {
 
     if(this.workletLoaded){
       try{
-        const st=new AudioWorkletNode(this.ctx, "soundtouch-processor");
-        st.parameters.get("tempo").value = this.soundTouchTempo * (this.rateTrim || 1);
+        const st=new AudioWorkletNode(this.ctx, "soundtouch-processor",
+          { processorOptions: { cushionQuanta: this._stCushionQuanta() } });
+        st.parameters.get("tempo").value = this.soundTouchTempo;
         st.parameters.get("pitch").value = this._stPitchFor(s.name);
         st.parameters.get("rate").value  = 1.0;
         src.connect(st); st.connect(g); g.connect(pan);

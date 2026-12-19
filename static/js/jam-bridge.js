@@ -69,6 +69,15 @@
         return !!(e && e.duration > 0);
     }
 
+    // Delay between "the host's engine schedules a sample" and "the host hears
+    // it", in seconds: the device's output latency plus, on WebKit, the SoundTouch
+    // output cushion the engine adds itself (AudioEngine.cushionLatency()).
+    function hostOutputLatency(e) {
+        if (!e || !e.ctx) return 0;
+        const device = e.ctx.outputLatency || e.ctx.baseLatency || 0;
+        return device + (e.cushionLatency ? e.cushionLatency() : 0);
+    }
+
     function currentPos() {
         const e = pocEngine();
         if (!e) return 0;
@@ -111,7 +120,7 @@
                     const leadSec = (leadIn && leadIn > 0) ? leadIn / (e.syncRatio || 1) : 0;
                     // Anchor = when the sample is HEARD, not when it is scheduled:
                     // add this device's output latency (buffer + OS + Bluetooth).
-                    const outLat = (e.ctx && (e.ctx.outputLatency || e.ctx.baseLatency)) || 0;
+                    const outLat = hostOutputLatency(e);
                     opts.anchor_server_time = parentJamClient.serverNow() + startsInSec * 1000 + leadSec * 1000 + outLat * 1000;
                     opts.anchor_pos = startPos;
                     opts.rate = e.syncRatio || 1;
@@ -271,7 +280,7 @@
                 bpm: currentBpm(),
                 is_playing: true,
                 rate: (pocEngine() && pocEngine().syncRatio) || 1,
-                anchor_server_time: parentJamClient.serverNow() + (((pocEngine() && pocEngine().ctx && (pocEngine().ctx.outputLatency || pocEngine().ctx.baseLatency)) || 0) * 1000),
+                anchor_server_time: parentJamClient.serverNow() + hostOutputLatency(pocEngine()) * 1000,
                 timestamp: Date.now()
             });
         }, 2000);
@@ -284,7 +293,7 @@
         parentJamClient.socket.on('jam_resync_request', () => {
             const e = pocEngine();
             if (!isJamActive() || !e || !e.playing) return;
-            const outLat = (e.ctx && (e.ctx.outputLatency || e.ctx.baseLatency)) || 0;
+            const outLat = hostOutputLatency(e);
             parentJamClient.socket.emit('jam_sync', {
                 code: parentJamClient.getCode(),
                 position: currentPos(),

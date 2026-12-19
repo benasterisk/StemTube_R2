@@ -3968,8 +3968,19 @@ class MobileApp {
                 }
                 this.updateTimeDisplay();
                 this.updateProgressBar();
+                // Chords and lyrics follow what is HEARD: the sound leaves the
+                // device a little after the engine reads it (SoundTouch, the WebKit
+                // cushion, the output latency - see AudioEngine.heardPos()). Both
+                // read this.currentTime, so it carries the heard position for the
+                // two calls only; transport, jam and the progress bar keep the
+                // engine position.
+                const readTime = this.currentTime;
+                if (window.MobilePOC && MobilePOC.heardPos) {
+                    this.currentTime = Math.max(0, Math.min(readTime, MobilePOC.heardPos()));
+                }
                 this.syncChordPlayhead();
                 this.updateActiveLyric();
+                this.currentTime = readTime;
 
                 // Save state every 5 seconds during playback
                 const now = Date.now();
@@ -4152,14 +4163,15 @@ class MobileApp {
     }
 
     // Kept only to feed the cached* fields (readers: lyrics/chords sync helpers,
-    // logs). The engine computes the same hybrid split itself
-    // (AudioEngine.computeParams) when applyTempoPitch() is called.
+    // logs). The engine computes the same values itself (AudioEngine.computeParams)
+    // when applyTempoPitch() is called: the source is read at the tempo ratio in
+    // both directions and SoundTouch only restores the pitch (its tempo stays 1.0).
     calculateTempoPitchTargets() {
         const tempoRatio = this.currentBPM / this.originalBPM;
         const pitchRatio = Math.pow(2, this.currentPitchShift / 12);
         const isAcceleration = tempoRatio > 1.0 + 0.001;
-        const playbackRate = isAcceleration ? tempoRatio : 1.0;
-        const soundTouchTempo = isAcceleration ? 1.0 : tempoRatio;
+        const playbackRate = Math.max(0.5, Math.min(2.0, tempoRatio));
+        const soundTouchTempo = 1.0;
         let soundTouchPitch = pitchRatio / playbackRate;
         soundTouchPitch = Math.max(0.25, Math.min(4.0, soundTouchPitch));
 
@@ -4170,7 +4182,7 @@ class MobileApp {
             playbackRate,
             soundTouchTempo,
             soundTouchPitch,
-            syncRatio: isAcceleration ? playbackRate : soundTouchTempo
+            syncRatio: playbackRate
         };
     }
 
@@ -4293,12 +4305,13 @@ class MobileApp {
         this.beatElements = []; // All beat elements including empty ones
         this.currentChordIndex = -1;
 
-        // Apply beatOffset to align chord timestamps with the beat grid
-        const offset = this.beatOffset || 0;
+        // The cells follow the song's REAL beats (see _realToGridTime)
+        this._gridBeatDuration = beatDuration;
+        this._loadGridBeats(beatsPerBar);
 
-        // Quantize chords to nearest STRONG beat (1 or 3) with beatOffset
+        // Quantize chords to nearest STRONG beat (1 or 3) on the cells' clock
         const quantizedChords = [...this.chords].map(chord => {
-            const originalTime = (chord.timestamp || 0) - offset;
+            const originalTime = this._realToGridTime(chord.timestamp || 0);
 
             // Find the measure this chord belongs to
             const measureIndex = Math.floor(Math.max(0, originalTime) / measureSeconds);
@@ -4344,7 +4357,7 @@ class MobileApp {
 
         // Calculate total measures needed
         const totalDuration = this.duration || 180;
-        const totalMeasures = Math.ceil(totalDuration / measureSeconds);
+        const totalMeasures = this._gridMeasureCount(totalDuration, measureSeconds, beatsPerBar);
 
         // Create ALL measures with beat slots
         const measures = [];
@@ -4440,7 +4453,7 @@ class MobileApp {
                     this.chordElements.push(beatEl);
                 }
 
-                beatEl.addEventListener('click', () => this.seek(beatTimestamp));
+                beatEl.addEventListener('click', () => this.seek(this._gridToRealTime(beatTimestamp)));
                 this.beatElements.push(beatEl);
 
                 chordRow.appendChild(beatEl);
@@ -4452,10 +4465,10 @@ class MobileApp {
         track.appendChild(measuresRow);
 
         // Lyrics: one lane under the chord cells, each word where it is sung on the
-        // same clock as the beat cells (real time minus the beat offset).
+        // same clock as the beat cells.
         const lane = this.buildLyricsLane(this.flattenLyricWords(this.lyrics || []), {
             className: 'chord-linear-lyrics-lane',
-            timeOf: (t) => t - (this.beatOffset || 0),   // the cells' clock (dataset.beatTime)
+            timeOf: (t) => this._realToGridTime(t),      // the cells' clock (dataset.beatTime)
             beatsOf: () => this.beatElements,           // words sit under the REAL cell positions
             rows: 2,
         });
@@ -4479,11 +4492,15 @@ class MobileApp {
 
         this.layoutLyricsLane(lane);
         this.syncChordPlayhead(true);
-        const firstSegmentChord = this.chordSegments[0]?.chord || this.chords[0]?.chord || '';
-        const thirdSegmentChord = this.chordSegments[2]?.chord || this.chords[2]?.chord || ''; // Anticipate 2 beats ahead
-        const initialChordSymbol = this.currentChordSymbol || this.transposeChord(firstSegmentChord, this.currentPitchShift);
-        const initialNextSymbol = this.transposeChord(thirdSegmentChord, this.currentPitchShift);
-        this.renderChordDiagramCarousel('', initialChordSymbol, initialNextSymbol);
+        // syncChordPlayhead(true) above already drew the carousel for the current beat;
+        // only fall back to the first two chords when it could not.
+        if (!this.beatElements[this.currentChordIndex]?.dataset.currentChord) {
+            const firstSegmentChord = this.chordSegments[0]?.chord || this.chords[0]?.chord || '';
+            const secondSegmentChord = this.chordSegments[1]?.chord || this.chords[1]?.chord || '';
+            const initialChordSymbol = this.currentChordSymbol || this.transposeChord(firstSegmentChord, this.currentPitchShift);
+            const initialNextSymbol = this.transposeChord(secondSegmentChord, this.currentPitchShift);
+            this.renderChordDiagramCarousel('', initialChordSymbol, initialNextSymbol);
+        }
     }
 
     // ---- Lyrics lane under the chord timeline (same mechanism as the desktop mixer) ----
@@ -4680,7 +4697,7 @@ class MobileApp {
         if (!this.beatElements || !this.beatElements.length) return;
 
         // Find current beat based on actual time (no tempo adjustment needed - timestamps are in original time)
-        const currentTime = this.currentTime - (this.beatOffset || 0);
+        const currentTime = this._realToGridTime(this.currentTime);
         this.syncLyricsLanes(this.chordTrackElement, this.currentTime);
         const beatIdx = this.getBeatIndexForTime(currentTime);
         if (beatIdx === -1) return;
@@ -4720,6 +4737,103 @@ class MobileApp {
         this.syncGridView2();
     }
 
+    // ---- Chord grid clock (same rules as the desktop, static/js/mixer/chord-display.js) ----
+    // Parse the song's real beat list (absolute song seconds) and work out how many
+    // empty cells go in front of it: beat_offset is the time of the first downbeat,
+    // and `pad` whole cells put THAT beat on a bar line (a pickup then fills the end
+    // of a first, incomplete bar).
+    _loadGridBeats(beatsPerBar) {
+        let grb = (this.currentExtractionData && this.currentExtractionData.beat_times) || [];
+        if (typeof grb === 'string') {
+            try { grb = JSON.parse(grb); } catch (e) { grb = []; }
+        }
+        this._gridRealBeats = Array.isArray(grb) ? grb : [];
+        const beats = this._gridRealBeats;
+        let pad = 0;
+        if (beats.length > 1) {
+            const off = this.beatOffset || 0;
+            let first = 0, best = Infinity;
+            for (let i = 0; i < beats.length; i++) {
+                const d = Math.abs(beats[i] - off);
+                if (d < best) { best = d; first = i; } else if (beats[i] > off) break;
+            }
+            const n = Math.max(1, beatsPerBar || 4);
+            first += this._barPhaseFromChords(beats, first, n);
+            pad = (n - (first % n)) % n;
+        }
+        this._gridPad = pad;
+    }
+
+    // Where do the bars really start? The detected downbeat is sometimes one,
+    // two or three beats off (a half-bar error is the classic one), and every
+    // chord change then sits in the middle of a bar. Chords change on bar
+    // lines far more than anywhere else, so when another beat of the bar
+    // clearly carries most of the changes, the bars are drawn from that beat.
+    // Returns the shift (0..n-1) to add to the detected first downbeat.
+    _barPhaseFromChords(beats, first, n) {
+        const chords = this.chords || [];
+        if (n < 2 || chords.length < 8) return 0;
+        const count = new Array(n).fill(0);
+        for (let c = 1; c < chords.length; c++) {
+            const t = chords[c].timestamp || 0;
+            let lo = 0, hi = beats.length - 1;
+            while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (beats[mid] <= t) lo = mid; else hi = mid; }
+            const i = (Math.abs(beats[hi] - t) < Math.abs(beats[lo] - t)) ? hi : lo;
+            const span = (beats[Math.min(i + 1, beats.length - 1)] - beats[Math.max(i - 1, 0)]) / 2 || 1;
+            if (Math.abs(beats[i] - t) > 0.35 * span) continue;       // between two beats: says nothing
+            count[(((i - first) % n) + n) % n]++;
+        }
+        let bestPhase = 0;
+        for (let k = 1; k < n; k++) if (count[k] > count[bestPhase]) bestPhase = k;
+        // Only on clear evidence: half as many changes again as the detected
+        // downbeat has, and a handful more.
+        return (bestPhase !== 0 && count[bestPhase] >= 1.5 * count[0] + 5) ? bestPhase : 0;
+    }
+
+    // Bars needed: the song's length on the synthetic clock, and never fewer than
+    // the real beats take (the detected BPM is only their average).
+    _gridMeasureCount(totalDuration, measureSeconds, beatsPerBar) {
+        const byDuration = Math.ceil(totalDuration / measureSeconds);
+        const beats = this._gridRealBeats || [];
+        if (beats.length < 2) return byDuration;
+        return Math.max(byDuration, Math.ceil((beats.length + (this._gridPad || 0)) / beatsPerBar));
+    }
+
+    // Song time -> the cells' clock. With a real beat list, cell (i + pad) IS the
+    // i-th real beat, so a chord stored on a beat lights up exactly on that beat,
+    // whatever the tempo does along the song. Without one: uniform grid counted
+    // from the first downbeat (the former behaviour, which drifts with the tempo).
+    _realToGridTime(t) {
+        const beats = this._gridRealBeats || [];
+        const bd = this._gridBeatDuration || (60 / (this.chordBPM || 120));
+        if (beats.length < 2) return (t || 0) - (this.beatOffset || 0);
+        const x = t || 0, last = beats.length - 1;
+        let pos;
+        if (x <= beats[0]) {
+            pos = (x - beats[0]) / ((beats[1] - beats[0]) || 1e-6);
+        } else if (x >= beats[last]) {
+            pos = last + (x - beats[last]) / ((beats[last] - beats[last - 1]) || 1e-6);
+        } else {
+            let lo = 0, hi = last;
+            while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (beats[mid] <= x) lo = mid; else hi = mid; }
+            pos = lo + (x - beats[lo]) / ((beats[hi] - beats[lo]) || 1e-6);
+        }
+        return Math.max(0, pos + (this._gridPad || 0)) * bd;
+    }
+
+    // The cells' clock -> song time (inverse of _realToGridTime): where to seek when
+    // a cell is tapped.
+    _gridToRealTime(g) {
+        const beats = this._gridRealBeats || [];
+        const bd = this._gridBeatDuration || (60 / (this.chordBPM || 120));
+        if (beats.length < 2) return Math.max(0, (g || 0) + (this.beatOffset || 0));
+        const pos = (g || 0) / bd - (this._gridPad || 0), last = beats.length - 1;
+        if (pos <= 0) return Math.max(0, beats[0] + pos * (beats[1] - beats[0]));
+        if (pos >= last) return beats[last] + (pos - last) * (beats[last] - beats[last - 1]);
+        const i = Math.floor(pos);
+        return beats[i] + (pos - i) * (beats[i + 1] - beats[i]);
+    }
+
     getBeatIndexForTime(time) {
         if (!this.beatElements || !this.beatElements.length) return -1;
 
@@ -4752,6 +4866,21 @@ class MobileApp {
         return segments.length - 1;
     }
 
+    // Nearest chord that differs from the one sounding at beatIndex, looking
+    // backwards (direction -1) or forwards (direction 1) along the beat cells.
+    // Returns the displayed (transposed) name, or '' when there is none.
+    // Same rule as the desktop carousel (static/js/mixer/chord-display.js).
+    getNeighborChord(beatIndex, direction) {
+        const beats = this.beatElements || [];
+        const nameAt = (i) => this.transposeChord(beats[i]?.dataset.currentChord || '', this.currentPitchShift);
+        const currentName = nameAt(beatIndex);
+        for (let i = beatIndex + direction; i >= 0 && i < beats.length; i += direction) {
+            const name = nameAt(i);
+            if (name && name !== currentName) return name;
+        }
+        return '';
+    }
+
     highlightBeat(beatIndex) {
         if (!this.beatElements || !this.beatElements.length) return;
 
@@ -4770,18 +4899,13 @@ class MobileApp {
             if (parentMeasure) parentMeasure.classList.add('active');
         }
 
-        // Get current, previous and next chord names for the carousel
+        // Current chord, and on each side the nearest DIFFERENT chord: the side cards
+        // keep showing them for the whole duration of the current chord, so the next
+        // change can be prepared from its first beat.
         const currentChordName = active.dataset.currentChord || '';
-        const prevBeat = this.beatElements[beatIndex - 1];
-        const nextBeat = this.beatElements[beatIndex + 2]; // Anticipate 2 beats ahead
-
-        const prevChordName = prevBeat ? (prevBeat.dataset.currentChord || '') : '';
-        const nextChordName = nextBeat ? (nextBeat.dataset.currentChord || '') : '';
-
-        // Transpose all chords
         const transposedCurrent = this.transposeChord(currentChordName, this.currentPitchShift);
-        const transposedPrev = this.transposeChord(prevChordName, this.currentPitchShift);
-        const transposedNext = this.transposeChord(nextChordName, this.currentPitchShift);
+        const transposedPrev = this.getNeighborChord(beatIndex, -1);
+        const transposedNext = this.getNeighborChord(beatIndex, 1);
 
         this.currentChordSymbol = transposedCurrent;
         this.prevChordSymbol = transposedPrev;
@@ -4829,10 +4953,10 @@ class MobileApp {
         this.setupChordInstrumentToggle();
         if (!this.chordElements || !this.chordElements.length) {
             const firstChord = this.chordSegments[0]?.chord || this.chords[0]?.chord;
-            const thirdChord = this.chordSegments[2]?.chord || this.chords[2]?.chord; // Anticipate 2 ahead
+            const secondChord = this.chordSegments[1]?.chord || this.chords[1]?.chord; // Next chord after the first
             if (firstChord) {
                 const chordName = this.transposeChord(firstChord, this.currentPitchShift);
-                const nextChordName = thirdChord ? this.transposeChord(thirdChord, this.currentPitchShift) : '';
+                const nextChordName = secondChord ? this.transposeChord(secondChord, this.currentPitchShift) : '';
                 this.currentChordSymbol = chordName;
                 this.nextChordSymbol = nextChordName;
                 this.prevChordSymbol = '';
@@ -4848,15 +4972,15 @@ class MobileApp {
             const name = el.querySelector('.chord-linear-beat-name');
             if (name) name.textContent = this.transposeChord(chord, this.currentPitchShift);
         });
-        if (typeof this.currentChordIndex === 'number' && this.currentChordIndex >= 0) {
+        // currentChordIndex is a BEAT index (set by syncChordPlayhead), so the cards are
+        // read from the beat cells, like highlightBeat() - not from the chord list.
+        if (typeof this.currentChordIndex === 'number' && this.currentChordIndex >= 0
+                && this.beatElements && this.beatElements[this.currentChordIndex]) {
             const idx = this.currentChordIndex;
-            const chordData = this.chordSegments[idx] || this.chords[idx];
-            const prevData = this.chordSegments[idx - 1] || this.chords[idx - 1];
-            const nextData = this.chordSegments[idx + 2] || this.chords[idx + 2]; // Anticipate 2 ahead
-
-            const currentChordName = this.transposeChord(chordData?.chord || '', this.currentPitchShift);
-            const prevChordName = this.transposeChord(prevData?.chord || '', this.currentPitchShift);
-            const nextChordName = this.transposeChord(nextData?.chord || '', this.currentPitchShift);
+            const currentChordName = this.transposeChord(
+                this.beatElements[idx].dataset.currentChord || '', this.currentPitchShift);
+            const prevChordName = this.getNeighborChord(idx, -1);
+            const nextChordName = this.getNeighborChord(idx, 1);
 
             this.currentChordSymbol = currentChordName;
             this.prevChordSymbol = prevChordName;
@@ -7049,7 +7173,7 @@ class MobileApp {
         this.syncPopupControlsState();
 
         // IMMEDIATE positioning on current beat - NO ANIMATION
-        const currentBeatIdx = this.getBeatIndexForTime(this.currentTime - (this.beatOffset || 0));
+        const currentBeatIdx = this.getBeatIndexForTime(this._realToGridTime(this.currentTime));
         if (currentBeatIdx >= 0) {
             // Use setTimeout to ensure DOM is rendered
             setTimeout(() => {
@@ -7093,18 +7217,19 @@ class MobileApp {
         const measureDuration = beatDuration * beatsPerBar;
 
         // Calculate total number of measures needed
+        // Same beat list and bar alignment as the timeline (see _realToGridTime)
+        this._gridBeatDuration = beatDuration;
+        this._loadGridBeats(beatsPerBar);
         const totalDuration = this.duration || 180; // fallback to 3 minutes
-        const totalMeasures = Math.ceil(totalDuration / measureDuration);
+        const totalMeasures = this._gridMeasureCount(totalDuration, measureDuration, beatsPerBar);
 
         // Build a chord lookup: for each beat position, what chord is active?
-        // Apply beatOffset to align chord timestamps with the beat grid
-        const offset = this.beatOffset || 0;
 
         // Sort chords by timestamp and QUANTIZE to nearest STRONG beat (1 or 3)
         const sortedChords = [...this.chords]
             .map(chord => {
-                // Apply beat offset to align with grid
-                const originalTime = (chord.timestamp || 0) - offset;
+                // Chord time on the cells' clock
+                const originalTime = this._realToGridTime(chord.timestamp || 0);
 
                 // Find the measure this chord belongs to
                 const measureIndex = Math.floor(originalTime / measureDuration);
@@ -7196,7 +7321,7 @@ class MobileApp {
                 }
 
                 // Click to seek
-                beatDiv.addEventListener('click', () => this.seek(beatTime));
+                beatDiv.addEventListener('click', () => this.seek(this._gridToRealTime(beatTime)));
 
                 this.gridView2Beats.push(beatDiv);
                 measureDiv.appendChild(beatDiv);
@@ -7206,7 +7331,7 @@ class MobileApp {
                 const lane = this.buildLyricsLane(lyricWords, {
                     className: 'gridview2-lyrics',
             spill: 22,
-                    timeOf: (t) => t - offset,
+                    timeOf: (t) => this._realToGridTime(t),
                     from: measureStartTime, to: measureStartTime + measureDuration,
                     beatsOf: () => Array.from(measureDiv.querySelectorAll('.gridview2-beat')),
                     rows: 2,
@@ -7271,7 +7396,7 @@ class MobileApp {
         if (!this.gridView2Beats || !this.gridView2Beats.length) return;
 
         this.syncLyricsLanes(document.getElementById('gridview2-content'), this.currentTime);
-        const currentTime = this.currentTime - (this.beatOffset || 0);
+        const currentTime = this._realToGridTime(this.currentTime);
 
         // Find the correct beat index based on beatTime
         let beatIdx = -1;

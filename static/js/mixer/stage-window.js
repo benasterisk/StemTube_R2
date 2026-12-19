@@ -37,7 +37,8 @@
     function readState() {
         // Main mixer's live transport state (POC engine + TempoPitch)
         let pos = 0, playing = false, rate = 1, bpm = null, semi = 0;
-        try { pos = engine.pos(); playing = !!engine.playing; } catch (e) { /* engine not ready */ }
+        // The stage window only displays: send it the position being HEARD.
+        try { pos = engine.heardPos ? engine.heardPos() : engine.pos(); playing = !!engine.playing; } catch (e) { /* engine not ready */ }
         try { rate = engine.playbackRate || 1; } catch (e) { /* ignore */ }
         try { bpm = TempoPitch.bpmTarget || TempoPitch.bpmBase || null; semi = TempoPitch.pitchSemitones || 0; } catch (e) { /* ignore */ }
         return { pos, playing, rate, bpm, semi, t: performance.now() };

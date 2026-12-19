@@ -47,7 +47,7 @@ function firePlayPulse(down){
 }
 function pulseTick(){
   if(!engine.playing || !_pulseTimes.length) return;
-  const pos=engine.pos();
+  const pos=engine.heardPos();               // pulse with the beat that is HEARD
   // if the playhead jumped backward (seek), re-sync the beat index
   if(_pulseIdx>0 && pos < _pulseTimes[_pulseIdx-1].t - 0.1) resetPulseIndex();
   // fire every beat we've just crossed since last frame (handles fast tempo)
@@ -65,7 +65,9 @@ function tick(){
   pulseTick();                               // beat-glow the Play button
   // Practice tabs follow the playhead (each .sync() is a no-op if disabled).
   if(window.mixer){
-    const p=engine.pos();
+    // What is HEARD, not what the sources are reading: the sound comes out about
+    // 0.1 s later (SoundTouch) plus the output latency. See AudioEngine.heardPos().
+    const p=engine.heardPos();
     if(window.mixer.chordDisplay) window.mixer.chordDisplay.sync(p);
     if(window.mixer.structureDisplay) window.mixer.structureDisplay.sync(p);
     if(window.mixer.karaokeDisplay) window.mixer.karaokeDisplay.sync(p);

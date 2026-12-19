@@ -709,11 +709,7 @@ class ChordDisplay {
             // R2 injects EXTRACTION_INFO.beat_times as a JSON STRING (Friend has
             // an array): parse it, or String.length/char indexing silently turns
             // the grid mapping into garbage and freezes the chord highlight.
-            let _grb = (window.EXTRACTION_INFO && window.EXTRACTION_INFO.beat_times) || [];
-            if (typeof _grb === 'string') {
-                try { _grb = JSON.parse(_grb); } catch (e) { _grb = []; }
-            }
-            this._gridRealBeats = Array.isArray(_grb) ? _grb : [];
+            this._loadGridBeats(beatsPerBar);
 
             this.chordPxPerBeat = 100; // Fixed width per beat for grid
             this.chordBPM = bpm;
@@ -773,7 +769,7 @@ class ChordDisplay {
 
             // Calculate total measures needed
             const totalDuration = this.duration || 180;
-            const totalMeasures = Math.ceil(totalDuration / measureSeconds);
+            const totalMeasures = this._gridMeasureCount(totalDuration, measureSeconds, beatsPerBar);
 
             // Create ALL measures with beat slots
             const measures = [];
@@ -885,7 +881,7 @@ class ChordDisplay {
                         this.chordElements.push(beatEl);
                     }
 
-                    beatEl.addEventListener('click', () => this.seek(beatTimestamp));
+                    beatEl.addEventListener('click', () => this.seek(this._gridToRealTime(beatTimestamp)));
                     this.beatElements.push(beatEl);
 
                     chordRow.appendChild(beatEl);
@@ -926,11 +922,15 @@ class ChordDisplay {
             if (this.mixer?.karaokeDisplay?.lyricsData && this.mixer.karaokeDisplay.render) {
                 try { this.mixer.karaokeDisplay.render(); this.mixer.karaokeDisplay.sync(this.currentTime || 0); } catch (e) {}
             }
-            const firstSegmentChord = this.chordSegments[0]?.chord || this.chords[0]?.chord || '';
-            const thirdSegmentChord = this.chordSegments[2]?.chord || this.chords[2]?.chord || ''; // Anticipate 2 beats ahead
-            const initialChordSymbol = this.currentChordSymbol || this.transposeChord(firstSegmentChord, this.currentPitchShift);
-            const initialNextSymbol = this.transposeChord(thirdSegmentChord, this.currentPitchShift);
-            this.renderChordDiagramCarousel('', initialChordSymbol, initialNextSymbol);
+            // syncChordPlayhead(true) above already drew the carousel for the current beat;
+            // only fall back to the first two chords when it could not.
+            if (!this.beatElements[this.currentChordIndex]?.dataset.currentChord) {
+                const firstSegmentChord = this.chordSegments[0]?.chord || this.chords[0]?.chord || '';
+                const secondSegmentChord = this.chordSegments[1]?.chord || this.chords[1]?.chord || '';
+                const initialChordSymbol = this.currentChordSymbol || this.transposeChord(firstSegmentChord, this.currentPitchShift);
+                const initialNextSymbol = this.transposeChord(secondSegmentChord, this.currentPitchShift);
+                this.renderChordDiagramCarousel('', initialChordSymbol, initialNextSymbol);
+            }
         }
     
         preloadChordDiagrams(maxChords = 40) {
@@ -1156,18 +1156,106 @@ class ChordDisplay {
             });
         }
 
+        // Parse the song's real beat list (absolute song seconds) and work out how
+        // many empty cells go in front of it. R2 injects EXTRACTION_INFO.beat_times
+        // as a JSON STRING (Friend has an array): parse it, or String.length/char
+        // indexing silently turns the grid mapping into garbage.
+        _loadGridBeats(beatsPerBar) {
+            let grb = (window.EXTRACTION_INFO && window.EXTRACTION_INFO.beat_times) || [];
+            if (typeof grb === 'string') {
+                try { grb = JSON.parse(grb); } catch (e) { grb = []; }
+            }
+            this._gridRealBeats = Array.isArray(grb) ? grb : [];
+            // beat_offset is the time of the first downbeat: put THAT beat on a bar
+            // line by padding whole cells in front (a pickup then fills the end of a
+            // first, incomplete bar).
+            const beats = this._gridRealBeats;
+            let pad = 0;
+            if (beats.length > 1) {
+                const off = this.beatOffset || 0;
+                let first = 0, best = Infinity;
+                for (let i = 0; i < beats.length; i++) {
+                    const d = Math.abs(beats[i] - off);
+                    if (d < best) { best = d; first = i; } else if (beats[i] > off) break;
+                }
+                const n = Math.max(1, beatsPerBar || 4);
+                first += this._barPhaseFromChords(beats, first, n);
+                pad = (n - (first % n)) % n;
+            }
+            this._gridPad = pad;
+        }
+
+        // Where do the bars really start? The detected downbeat is sometimes one,
+        // two or three beats off (a half-bar error is the classic one), and every
+        // chord change then sits in the middle of a bar. Chords change on bar
+        // lines far more than anywhere else, so when another beat of the bar
+        // clearly carries most of the changes, the bars are drawn from that beat.
+        // Returns the shift (0..n-1) to add to the detected first downbeat.
+        _barPhaseFromChords(beats, first, n) {
+            const chords = this.chords || [];
+            if (n < 2 || chords.length < 8) return 0;
+            const count = new Array(n).fill(0);
+            for (let c = 1; c < chords.length; c++) {
+                const t = chords[c].timestamp || 0;
+                let lo = 0, hi = beats.length - 1;
+                while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (beats[mid] <= t) lo = mid; else hi = mid; }
+                const i = (Math.abs(beats[hi] - t) < Math.abs(beats[lo] - t)) ? hi : lo;
+                const span = (beats[Math.min(i + 1, beats.length - 1)] - beats[Math.max(i - 1, 0)]) / 2 || 1;
+                if (Math.abs(beats[i] - t) > 0.35 * span) continue;       // between two beats: says nothing
+                count[(((i - first) % n) + n) % n]++;
+            }
+            let bestPhase = 0;
+            for (let k = 1; k < n; k++) if (count[k] > count[bestPhase]) bestPhase = k;
+            // Only on clear evidence: half as many changes again as the detected
+            // downbeat has, and a handful more.
+            return (bestPhase !== 0 && count[bestPhase] >= 1.5 * count[0] + 5) ? bestPhase : 0;
+        }
+
+        // Bars needed: the song's length on the synthetic clock, and never fewer
+        // than the real beats take (the detected BPM is only their average).
+        _gridMeasureCount(totalDuration, measureSeconds, beatsPerBar) {
+            const byDuration = Math.ceil(totalDuration / measureSeconds);
+            const beats = this._gridRealBeats || [];
+            if (beats.length < 2) return byDuration;
+            return Math.max(byDuration, Math.ceil((beats.length + (this._gridPad || 0)) / beatsPerBar));
+        }
+
+        // Song time -> the cells' clock. With a real beat list, cell (i + pad) IS the
+        // i-th real beat, so a chord stored on a beat lights up exactly on that beat.
+        // The first downbeat is put on a bar line with `pad` whole cells - never by
+        // shifting the clock by beat_offset seconds: that slid every chord by a
+        // fraction of a beat, and the rounding to a cell then showed it up to 0.7
+        // beat early (or late, depending on the song).
         _realToGridTime(t) {
             const beats = this._gridRealBeats || [];
             const bd = this._gridBeatDuration || (60 / (this.chordBPM || 120));
-            const x = (t || 0) - (this.beatOffset || 0);
-            if (!beats.length) return x;
-            if (x <= beats[0]) return 0;
-            if (x >= beats[beats.length - 1]) return (beats.length - 1) * bd;
-            let lo = 0, hi = beats.length - 1;
-            while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (beats[mid] <= x) lo = mid; else hi = mid; }
-            const span = beats[hi] - beats[lo] || 1e-6;
-            const frac = (x - beats[lo]) / span;
-            return (lo + frac) * bd;
+            // No beat list: uniform grid counted from the first downbeat.
+            if (beats.length < 2) return (t || 0) - (this.beatOffset || 0);
+            const x = t || 0, last = beats.length - 1;
+            let pos;
+            if (x <= beats[0]) {
+                pos = (x - beats[0]) / ((beats[1] - beats[0]) || 1e-6);
+            } else if (x >= beats[last]) {
+                pos = last + (x - beats[last]) / ((beats[last] - beats[last - 1]) || 1e-6);
+            } else {
+                let lo = 0, hi = last;
+                while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (beats[mid] <= x) lo = mid; else hi = mid; }
+                pos = lo + (x - beats[lo]) / ((beats[hi] - beats[lo]) || 1e-6);
+            }
+            return Math.max(0, pos + (this._gridPad || 0)) * bd;
+        }
+
+        // The cells' clock -> song time (inverse of _realToGridTime): where to seek
+        // when a cell is clicked, and the time printed in it.
+        _gridToRealTime(g) {
+            const beats = this._gridRealBeats || [];
+            const bd = this._gridBeatDuration || (60 / (this.chordBPM || 120));
+            if (beats.length < 2) return Math.max(0, (g || 0) + (this.beatOffset || 0));
+            const pos = (g || 0) / bd - (this._gridPad || 0), last = beats.length - 1;
+            if (pos <= 0) return Math.max(0, beats[0] + pos * (beats[1] - beats[0]));
+            if (pos >= last) return beats[last] + (pos - last) * (beats[last] - beats[last - 1]);
+            const i = Math.floor(pos);
+            return beats[i] + (pos - i) * (beats[i + 1] - beats[i]);
         }
 
         getBeatIndexForTime(time) {
@@ -1201,7 +1289,21 @@ class ChordDisplay {
             }
             return segments.length - 1;
         }
-    
+
+        // Nearest chord that differs from the one sounding at beatIndex, looking
+        // backwards (direction -1) or forwards (direction 1) along the beat cells.
+        // Returns the displayed (transposed) name, or '' when there is none.
+        getNeighborChord(beatIndex, direction) {
+            const beats = this.beatElements || [];
+            const nameAt = (i) => this.transposeChord(beats[i]?.dataset.currentChord || '', this.currentPitchShift);
+            const currentName = nameAt(beatIndex);
+            for (let i = beatIndex + direction; i >= 0 && i < beats.length; i += direction) {
+                const name = nameAt(i);
+                if (name && name !== currentName) return name;
+            }
+            return '';
+        }
+
         highlightBeat(beatIndex) {
             if (!this.beatElements || !this.beatElements.length) return;
 
@@ -1221,18 +1323,14 @@ class ChordDisplay {
             }
 
             // Get the current, previous, and next chords
-            // Anticipate 2 beats ahead for better preparation time
+            // The side cards show the nearest DIFFERENT chords, for the whole duration
+            // of the current one, so the next change can be prepared from its first beat
             const currentChordName = active.dataset.currentChord || '';
-            const prevBeat = this.beatElements[beatIndex - 1];
-            const nextBeat = this.beatElements[beatIndex + 2]; // Anticipate 2 beats ahead
-
-            const prevChordName = prevBeat ? (prevBeat.dataset.currentChord || '') : '';
-            const nextChordName = nextBeat ? (nextBeat.dataset.currentChord || '') : '';
 
             if (currentChordName) {
                 const transposedCurrent = this.transposeChord(currentChordName, this.currentPitchShift);
-                const transposedPrev = prevChordName ? this.transposeChord(prevChordName, this.currentPitchShift) : '';
-                const transposedNext = nextChordName ? this.transposeChord(nextChordName, this.currentPitchShift) : '';
+                const transposedPrev = this.getNeighborChord(beatIndex, -1);
+                const transposedNext = this.getNeighborChord(beatIndex, 1);
 
                 this.currentChordSymbol = transposedCurrent;
                 this.prevChordSymbol = transposedPrev;
@@ -1270,10 +1368,10 @@ class ChordDisplay {
             this.setupChordInstrumentToggle();
             if (!this.chordElements || !this.chordElements.length) {
                 const firstChord = this.chordSegments[0]?.chord || this.chords[0]?.chord;
-                const thirdChord = this.chordSegments[2]?.chord || this.chords[2]?.chord; // Anticipate 2 beats ahead
+                const secondChord = this.chordSegments[1]?.chord || this.chords[1]?.chord; // Next chord after the first
                 if (firstChord) {
                     const chordName = this.transposeChord(firstChord, this.currentPitchShift);
-                    const nextChordName = thirdChord ? this.transposeChord(thirdChord, this.currentPitchShift) : '';
+                    const nextChordName = secondChord ? this.transposeChord(secondChord, this.currentPitchShift) : '';
                     this.currentChordSymbol = chordName;
                     this.renderChordDiagramCarousel('', chordName, nextChordName);
                 } else {
@@ -1289,16 +1387,12 @@ class ChordDisplay {
             });
             if (typeof this.currentChordIndex === 'number' && this.currentChordIndex >= 0 && this.beatElements) {
                 const currentBeat = this.beatElements[this.currentChordIndex];
-                const prevBeat = this.beatElements[this.currentChordIndex - 1];
-                const nextBeat = this.beatElements[this.currentChordIndex + 2]; // Anticipate 2 beats ahead
 
                 const currentChordName = currentBeat?.dataset.currentChord || '';
-                const prevChordName = prevBeat?.dataset.currentChord || '';
-                const nextChordName = nextBeat?.dataset.currentChord || '';
 
                 const transposedCurrent = this.transposeChord(currentChordName, this.currentPitchShift);
-                const transposedPrev = this.transposeChord(prevChordName, this.currentPitchShift);
-                const transposedNext = this.transposeChord(nextChordName, this.currentPitchShift);
+                const transposedPrev = this.getNeighborChord(this.currentChordIndex, -1);
+                const transposedNext = this.getNeighborChord(this.currentChordIndex, 1);
 
                 this.currentChordSymbol = transposedCurrent;
                 this.renderChordDiagramCarousel(transposedPrev, transposedCurrent, transposedNext);
@@ -2453,6 +2547,9 @@ class ChordDisplay {
         const beatsPerBar = Math.max(2, Math.min(12, this.beatsPerBar || 4));
         const beatDuration = 60 / bpm;
         const measureSeconds = beatDuration * beatsPerBar;
+        // Same beat list and bar alignment as the timeline (displayChords)
+        this._gridBeatDuration = beatDuration;
+        this._loadGridBeats(beatsPerBar);
 
         // Apply beatOffset to align chord timestamps with the beat grid
         const offset = this.beatOffset || 0;
@@ -2495,7 +2592,7 @@ class ChordDisplay {
 
         // Calculate total measures needed
         const totalDuration = this.duration || 180;
-        const totalMeasures = Math.ceil(totalDuration / measureSeconds);
+        const totalMeasures = this._gridMeasureCount(totalDuration, measureSeconds, beatsPerBar);
 
         // Create ALL measures with beat slots
         const measures = [];
@@ -2611,12 +2708,12 @@ class ChordDisplay {
                     const transposedChord = this.transposeChord(beat.chord, this.currentPitchShift);
                     beatEl.innerHTML = `
                         <div class="chord-grid-beat-name" data-len="${Math.min(7, transposedChord.length)}">${transposedChord}</div>
-                        <div class="chord-grid-beat-time">${this.formatTime(beat.timestamp)}</div>
+                        <div class="chord-grid-beat-time">${this.formatTime(this._gridToRealTime(beat.timestamp))}</div>
                     `;
                 }
 
                 beatEl.addEventListener('click', () => {
-                    this.seek(beatTimestamp);
+                    this.seek(this._gridToRealTime(beatTimestamp));
                     const clickedBeatIdx = this.gridBeatElements.indexOf(beatEl);
                     if (clickedBeatIdx !== -1) {
                         this.highlightGridBeat(clickedBeatIdx);

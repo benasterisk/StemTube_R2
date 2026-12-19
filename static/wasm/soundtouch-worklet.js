@@ -250,6 +250,26 @@ var FifoSampleBuffer = function () {
     value: function ensureCapacity() {
       var numFrames = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 0;
       var minLength = parseInt(numFrames * 2);
+      if (this._amortized) {
+        // Opt-in (set on the buffers of a node that asked for a cushion). The original code
+        // below moves the whole content at every put, and allocates a new array of the exact
+        // size each time the content grows. Slowed down, SoundTouch's output FIFO holds
+        // seconds - then minutes - of audio: megabytes copied and thrown away per sequence
+        // and per stem, on the audio thread. Same content, same indices seen through
+        // startIndex/endIndex; it just moves when moving is cheap and grows by half.
+        var start = this._position * 2, used = this._frameCount * 2;
+        if (start + minLength <= this._vector.length) return;             // room after the content
+        if (minLength <= this._vector.length && start >= used) {          // dead prefix >= content: slide down
+          this._vector.copyWithin(0, start, start + used);
+          this._position = 0;
+          return;
+        }
+        var grown = new Float32Array(Math.max(minLength + (minLength >> 1), 8192));
+        grown.set(this._vector.subarray(start, start + used));
+        this._vector = grown;
+        this._position = 0;
+        return;
+      }
       if (this._vector.length < minLength) {
         var newVector = new Float32Array(minLength);
         newVector.set(this._vector.subarray(this.startIndex, this.endIndex));
@@ -1122,8 +1142,35 @@ var onUpdate = function onUpdate(sourcePosition) {
   }]);
 })();
 
+// ── Burst scheduling (opt-in: processorOptions.cushionQuanta > 0) ──────────────
+// Every stem has its own SoundTouch node, and SoundTouch works in bursts: nothing
+// for ~35 render quanta, then one whole WSOLA sequence (the costly overlap search)
+// inside a single quantum. Nodes started together all reach that quantum together,
+// so the audio thread periodically has N sequences to compute at once. WebKit
+// renders with a hard 128-frame deadline (2.7 ms at 48 kHz) and misses it at every
+// sequence (~94 ms): clicks and a flutter in Safari, worse with more stems; Chromium
+// renders 256 frames or more per callback and gets away with it.
+// With a cushion, only ONE node runs its sequence per quantum; the others wait a
+// few quanta, living on a little output kept in hand. Every node therefore starts
+// emitting `cushionQuanta` quanta later - the same for all nodes, so stems stay
+// sample-aligned. The SoundTouch maths and the samples produced are unchanged.
+// With more nodes than the cushion can serialize one by one, the quota per quantum
+// grows just enough for everybody to pass in time (and a node about to run out of
+// output always computes at once).
+var __stSched = { frame: -1, granted: 0, pending: 0, prevPending: 0 };
+function __stGrant(urgent, cushion, quantum) {
+  var s = __stSched;
+  if (s.frame !== currentFrame) {
+    s.prevPending = currentFrame - s.frame === quantum ? s.pending : 0;   // nodes that were queueing one quantum ago
+    s.frame = currentFrame; s.granted = 0; s.pending = 0;
+  }
+  s.pending++;
+  var quota = Math.max(1, Math.ceil((s.prevPending - 1) / cushion));
+  if (s.granted < quota || urgent) { s.granted++; return true; }
+  return false;
+}
 var SoundTouchWorklet = function (_AudioWorkletProcesso) {
-  function SoundTouchWorklet() {
+  function SoundTouchWorklet(options) {
     var _this;
     _classCallCheck(this, SoundTouchWorklet);
     _this = _callSuper(this, SoundTouchWorklet);
@@ -1138,6 +1185,13 @@ var SoundTouchWorklet = function (_AudioWorkletProcesso) {
     _this._lastPitch = 1.0;
     _this._lastRate = 1.0;
     _this._lastSemitone = 0;
+    // 0 (default) = the original behaviour, bit for bit. See "Burst scheduling" above.
+    var po = options && options.processorOptions;
+    _this._cushion = Math.max(0, Math.min(64, (po && po.cushionQuanta) | 0));
+    _this._emitFrom = -1;   // first frame at which output is emitted (-1: cushion not armed)
+    if (_this._cushion > 0) {
+      _this._pipe._inputBuffer._amortized = _this._pipe._intermediateBuffer._amortized = _this._pipe._outputBuffer._amortized = true;
+    }
     return _this;
   }
   _inherits(SoundTouchWorklet, _AudioWorkletProcesso);
@@ -1170,8 +1224,20 @@ var SoundTouchWorklet = function (_AudioWorkletProcesso) {
         samples[i * 2 + 1] = rightInput[i];
       }
       this._pipe.inputBuffer.putSamples(samples, 0, leftInput.length);
-      this._pipe.process();
       var framesNeeded = leftOutput.length;
+      if (this._cushion > 0) {
+        this._runPipe(framesNeeded);
+        if (this._emitFrom < 0 || currentFrame < this._emitFrom) {
+          // Cushion not built yet: hold the output, exactly as an underrun does.
+          for (var h = 0; h < framesNeeded; h++) {
+            leftOutput[h] = this._lastFrameL;
+            rightOutput[h] = this._lastFrameR;
+          }
+          return true;
+        }
+      } else {
+        this._pipe.process();
+      }
       var framesFilled = 0;
       var processPasses = 0;
       while (framesFilled < framesNeeded && processPasses < this._maxProcessPasses) {
@@ -1210,6 +1276,26 @@ var SoundTouchWorklet = function (_AudioWorkletProcesso) {
       return true;
     }
   }, {
+    key: "_runPipe",
+    // Same work as this._pipe.process() (SoundTouch.process), except that the costly
+    // stretch step waits for its turn when another node already took this quantum.
+    value: function _runPipe(quantum) {
+      var pipe = this._pipe;
+      var stretch = pipe.stretch;
+      var rateFirst = !(pipe._rate > 1.0);
+      if (rateFirst) pipe.transposer.process();
+      var pending = stretch.midBuffer !== null && stretch.inputBuffer.frameCount >= stretch.sampleReq;
+      var run = true;
+      if (pending) {
+        if (this._emitFrom < 0) this._emitFrom = currentFrame + this._cushion * quantum;
+        // Out of cushion: compute now, whoever else is computing.
+        var urgent = currentFrame + quantum >= this._emitFrom && pipe.outputBuffer.frameCount < 2 * quantum;
+        run = __stGrant(urgent, this._cushion, quantum);
+      }
+      if (run) stretch.process();
+      if (!rateFirst) pipe.transposer.process();
+    }
+  }, {
     key: "_handleParameterChange",
     value: function _handleParameterChange(_ref) {
       var rate = _ref.rate,
@@ -1221,6 +1307,10 @@ var SoundTouchWorklet = function (_AudioWorkletProcesso) {
       var pitchChanged = Math.abs(pitch - this._lastPitch) > threshold || Math.abs(pitchSemitones - this._lastSemitone) > 0.01;
       var rateChanged = Math.abs(rate - this._lastRate) > threshold;
       if (tempoChanged || pitchChanged || rateChanged) {
+        // A sequence still waiting for its turn must be computed before the flush (with the
+        // parameters it was queued under): otherwise nodes would be flushed in different
+        // states and no longer produce the same samples from the same input.
+        if (this._cushion > 0) this._pipe.process();
         this._flushPipeBuffers();
         this._lastTempo = tempo;
         this._lastPitch = pitch;
@@ -1231,6 +1321,7 @@ var SoundTouchWorklet = function (_AudioWorkletProcesso) {
   }, {
     key: "_flushPipeBuffers",
     value: function _flushPipeBuffers() {
+      this._emitFrom = -1;
       var _this$_pipe$outputBuf, _this$_pipe$_intermed;
       this._pipe.transposer.clear();
       this._pipe.stretch.clear();
