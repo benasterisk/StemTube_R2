@@ -6447,8 +6447,23 @@ class MobileApp {
         });
     }
 
+    // "4 3 2 1" before the voice comes in after an instrumental passage, on the lyrics
+    // view in front: the tab or the full view (LyricsCountdown in follow-scroll.js).
+    updateLyricsCountIn() {
+        if (!window.LyricsCountdown) return;
+        const beats = this.currentExtractionData && this.currentExtractionData.beat_times;
+        if (this._countInLyrics !== this.lyrics || this._countInBeats !== beats) {
+            this._countInLyrics = this.lyrics;
+            this._countInBeats = beats;
+            this._countIn = LyricsCountdown.plan(this.lyrics, beats, this.originalBPM);
+        }
+        const view = this.fullscreenLyricsOpen ? document.getElementById('fullscreen-lyrics-content') : this.lyricsContainer;
+        LyricsCountdown.show(view, LyricsCountdown.numberAt(this._countIn, this.currentTime));
+    }
+
     updateActiveLyric() {
         if (!this.lyrics.length || !this.lyricsContainer) return;
+        this.updateLyricsCountIn();
 
         const currentTime = this.currentTime;
         const segmentIndex = this.findCurrentLyricIndex(currentTime);

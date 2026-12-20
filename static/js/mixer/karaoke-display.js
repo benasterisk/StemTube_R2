@@ -1132,6 +1132,7 @@ class KaraokeDisplay {
         // When tempo is increased, we progress through lyrics faster
         const adjustedTime = this.absoluteTime ? currentTime : currentTime * this.tempoRatio;
         this.currentTime = adjustedTime;
+        this.updateCountIn(adjustedTime);
 
         // Find current segment using adjusted time
         let segmentIndex = -1;
@@ -1164,6 +1165,24 @@ class KaraokeDisplay {
         if (segmentIndex >= 0) {
             this.highlightWords(segmentIndex, adjustedTime);
         }
+    }
+
+    /**
+     * "4 3 2 1" before the voice comes in after an instrumental passage
+     * (LyricsCountdown in follow-scroll.js), pinned to the top of whichever view
+     * shows the lyrics: the tab or the full view.
+     * @param {number} time - Position in the song, as heard
+     */
+    updateCountIn(time) {
+        if (!window.LyricsCountdown || !this.lyricsContainer) return;
+        const info = window.EXTRACTION_INFO || {};
+        if (this._countInLyrics !== this.lyricsData || this._countInBeats !== info.beat_times) {
+            this._countInLyrics = this.lyricsData;
+            this._countInBeats = info.beat_times;
+            this._countIn = LyricsCountdown.plan(this.lyricsData, info.beat_times, info.detected_bpm);
+        }
+        const view = this.lyricsContainer.closest('.lyrics-popup-content') || this.lyricsContainer;
+        LyricsCountdown.show(view, LyricsCountdown.numberAt(this._countIn, time));
     }
 
     /**

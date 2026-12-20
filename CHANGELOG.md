@@ -15,6 +15,12 @@ the commits that carry the change.
 ## [Unreleased]
 
 ### Added
+- **Count-in before the voice** (`LyricsCountdown` in `static/js/follow-scroll.js`; Lyrics tab and
+  full view of the desktop mixer, lyrics tab and fullscreen lyrics of the mobile app). When the
+  voice comes back after an instrumental passage (6 s or 8 beats without a word, intro included),
+  a small translucent badge at the top of the lyrics counts 4 3 2 1 on the four beats before the
+  first word, taken from the song's beat grid, so it follows the tempo; "1" is always at least
+  half a beat long. Hidden as soon as the voice is in.
 - **Live chart: the whole song on one A4 page** (`core/live_chart.py`, `core/live_chart_pdf.py`;
   `GET /api/extractions/<id>/chart.pdf` now defaults to `layout=live`, the former export is
   `layout=full`; "PDF" and "Full PDF" buttons in the Chords tab, desktop and mobile). One cell
@@ -253,6 +259,16 @@ the commits that carry the change.
 - The metronome track starts muted.
 
 ### Fixed
+- **Lyrics (and chord grids) stopped following the song** after a manual scroll, after a visit
+  to another tab, or when going from the full view back to the normal one (`FollowScroll`,
+  `static/js/follow-scroll.js`, desktop and mobile; reported on iOS). The helper paused the
+  follow on ANY scroll event it had not caused, and the browser scrolls a container by itself
+  when it is shown again, resized or refilled: the follow then stayed off until the "Now"
+  button was pressed, with nobody having touched anything. A pause now needs a gesture (wheel,
+  touch, scrollbar, key; the momentum after a flick counts), the follow comes back by itself
+  5 s after the last gesture (not while a finger rests on the screen) and at once when the view
+  is shown again. "Now" still resumes immediately. Also fixed: `resume()` and the views'
+  "scroll there now" code called each other until the stack ran out on every immediate scroll.
 - **Chords named from the bass** (`core/chord_refiner.py`: `bass_track`, `name_over_bass`).
   The chord model hears the notes but not which one is at the bottom: on Portishead's
   *Glory Box* (D#m held over a bass walking down D#, C#, C, B) it answered D#m, **F#**,
