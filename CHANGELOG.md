@@ -231,6 +231,21 @@ the commits that carry the change.
 - The metronome track starts muted.
 
 ### Fixed
+- **Chords named from the bass** (`core/chord_refiner.py`: `bass_track`, `name_over_bass`).
+  The chord model hears the notes but not which one is at the bottom: on Portishead's
+  *Glory Box* (D#m held over a bass walking down D#, C#, C, B) it answered D#m, **F#**,
+  D#m6, B, with changes one beat late. The bass stem is now read (YIN, one note per beat,
+  kept when held for about a bar) and each chord named from the note under it: `D#m/C#`
+  when only the bass moves, `Cm7b5` for a D#m6 on C, `Am7` for a C on A, `G/B` for a chord
+  that sits on its third from end to end. A bar-long bass note also puts a change the
+  model placed a beat beside it back on the bar line, never the other way round. Walking
+  lines and root-fifth patterns are ignored. Both `chord` and `simple` carry the slash
+  bass; transposition moves it too (`transposeChord` in `chord-display.js`,
+  `mobile-app.js`, `karaoke-display.js`; `transpose_chord` in `core/chord_chart.py`).
+  Measured on the 50 extracted songs of the server: Glory Box goes from 86 % to 98 % of
+  its changes on the downbeat, the other songs change on 4 % of their duration (mostly
+  inversions such as `D/F#`). Songs analysed earlier need Reanalyze (or
+  `utils/analysis/reanalyze_all_chords.py`) to get it.
 - **Slowed-down playback no longer degrades** (`static/js/poc/audio.js`, desktop mixer,
   mobile mixer and jam guests). Slowing down used to leave the source at normal speed and
   ask SoundTouch to stretch: a node that receives and emits 128 frames per render quantum

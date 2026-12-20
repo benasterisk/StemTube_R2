@@ -964,6 +964,13 @@ class KaraokeDisplay {
     transposeChord(chord, semitones) {
         if (!chord || semitones === 0) return chord;
 
+        // A slash chord (D#m/C#): the bass note moves with the chord.
+        const slash = chord.indexOf('/');
+        if (slash > 0 && /^[A-G][#b]?$/.test(chord.slice(slash + 1))) {
+            return this.transposeChord(chord.slice(0, slash), semitones) + '/' +
+                this.transposeChord(chord.slice(slash + 1), semitones);
+        }
+
         const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
         const FLAT_TO_SHARP = { 'Db': 'C#', 'Eb': 'D#', 'Gb': 'F#', 'Ab': 'G#', 'Bb': 'A#' };
 

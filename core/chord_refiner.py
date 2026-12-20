@@ -15,7 +15,11 @@ lick flips the label for a fraction of a second: on a typical song a third of th
      the richest raw label that agrees with it (Bm7, A7...), so colour variants of one
      chord never create extra changes. Both names are stored: `chord` and `simple`;
   4. the key is estimated from the decoded chords and the harmonic chroma, then used to
-     settle major/minor doubts (E vs Em in E minor) when the audio's thirds agree.
+     settle major/minor doubts (E vs Em in E minor) when the audio's thirds agree;
+  5. the bass stem then names each chord from the note under it: the chord model hears
+     the notes but not which one is at the bottom, so a D#m held over a bass that walks
+     down to C# comes out of it as F#. A bass note held for a bar gives D#m/C# (same
+     chord, new bass), Am7 for a C over an A, G/B for a G over its third.
 """
 
 import logging
@@ -46,6 +50,28 @@ COST_MIDBAR = 0.55
 COST_OFFBEAT = 0.85
 
 _CHORD_RE = re.compile(r'^([A-G](?:#|b)?)(.*)$')
+
+# The bass stem and how it is read (YIN, B0 to C4). A frame counts when it repeats itself
+# one period later (BASS_MIN_PERIODICITY: a note, not a kick drum's thud or hiss), however
+# quiet - a faded-in intro is still a bass line. A beat has a bass note when such frames
+# fill at least BASS_MIN_PRESENCE of it and one pitch class carries BASS_MIN_SHARE of them.
+BASS_STEM = re.compile(r'bass', re.I)
+BASS_FMIN, BASS_FMAX = 30.87, 262.0
+BASS_MIN_PERIODICITY = 0.8
+BASS_MIN_PRESENCE = 0.3
+BASS_MIN_SHARE = 0.6
+
+# Notes of each chord quality, in semitones above the root (the model's vocabulary).
+_QUALITY_NOTES = {
+    '': (0, 4, 7), 'm': (0, 3, 7), 'dim': (0, 3, 6), 'aug': (0, 4, 8), 'sus2': (0, 2, 7), 'sus4': (0, 5, 7),
+    '6': (0, 4, 7, 9), 'm6': (0, 3, 7, 9), '7': (0, 4, 7, 10), 'maj7': (0, 4, 7, 11), 'm7': (0, 3, 7, 10),
+    'm7b5': (0, 3, 6, 10), 'dim7': (0, 3, 6, 9), 'minmaj7': (0, 3, 7, 11),
+}
+# What a set of notes is called when its lowest note is the root.
+_NAME_OF_NOTES = {frozenset(notes): quality for quality, notes in _QUALITY_NOTES.items() if quality != 'minmaj7'}
+# A bass note outside the chord that still makes a chord players write: C/D, C/F, C/Bb, C/B
+# (and Am/G, Am/G#). Anything else under a chord is the bass line passing by.
+_SLASH_BASS = (2, 5, 10, 11)
 
 # Krumhansl-Kessler key profiles
 _KS_MAJOR = np.array([6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88])
@@ -472,13 +498,312 @@ def settle_thirds(runs: List[Dict], key: Optional[str], chroma: Optional[np.ndar
 
 
 # ---------------------------------------------------------------------------
+# Bass
+# ---------------------------------------------------------------------------
+
+def bass_stem_path(stems_paths: Dict[str, str]) -> Optional[str]:
+    """The bass stem's file, when the extraction has one."""
+    from core.downloads_db import resolve_file_path
+    for name, path in sorted((stems_paths or {}).items()):
+        if not BASS_STEM.search(name) or NON_HARMONIC_STEM.search(name):
+            continue
+        path = resolve_file_path(path) or path
+        if path and os.path.exists(path):
+            return path
+    return None
+
+
+def bass_track(audio_path: str) -> Optional[Dict[str, np.ndarray]]:
+    """
+    The bass line as frames: {'times', 'midi', 'weight'} (weight 0 where it is silent), or
+    None when there is nothing to read. YIN on the isolated stem: one low instrument alone
+    is where a fundamental-frequency tracker is at its best. Notes are read against the
+    recording's own tuning, not against A = 440.
+    """
+    try:
+        import librosa
+        sample_rate, frame, hop = 11025, 2048, 256
+        y, _ = librosa.load(audio_path, sr=sample_rate, mono=True)
+        if len(y) < 4 * frame:
+            return None
+        f0 = librosa.yin(y, fmin=BASS_FMIN, fmax=BASS_FMAX, sr=sample_rate, frame_length=frame, hop_length=hop)
+        rms = librosa.feature.rms(y=y, frame_length=frame, hop_length=hop)[0]
+        count = min(len(f0), len(rms))
+        f0, rms = f0[:count], rms[:count]
+        loud = float(np.percentile(rms, 95))
+        if loud < 0.003:
+            return None     # no bass in this song: only what leaked into the stem
+        # How well each frame matches itself one period later (1 = a steady note).
+        padded = np.pad(y, frame // 2, mode='reflect')     # frame i is centred on i * hop
+        weight = np.zeros(count)
+        for i in np.flatnonzero((rms > 0.002 * loud) & (f0 > 0)):
+            period = int(round(sample_rate / f0[i]))
+            a = padded[i * hop:i * hop + frame - period]
+            b = padded[i * hop + period:i * hop + frame]
+            if len(a) != len(b) or not len(a):
+                continue
+            energy = float(np.dot(a, a) * np.dot(b, b))
+            if energy > 0 and float(np.dot(a, b)) >= BASS_MIN_PERIODICITY * energy ** 0.5:
+                weight[i] = rms[i]
+        midi = 69.0 + 12.0 * np.log2(np.maximum(f0, 1e-6) / 440.0)
+        offset = float(np.angle((weight * np.exp(2j * np.pi * midi)).sum()) / (2 * np.pi))
+        return {'times': np.arange(count) * hop / sample_rate, 'midi': midi - offset, 'weight': weight}
+    except Exception as e:
+        logger.warning(f"[CHORDS] Bass analysis failed: {e}")
+        return None
+
+
+def bass_on_beats(track: Optional[Dict[str, np.ndarray]], beats: List[float],
+                  end_time: float) -> List[Optional[int]]:
+    """Pitch class of the bass on each beat; None where it rests or moves within the beat."""
+    if not track or not beats:
+        return [None] * len(beats)
+    weight = track['weight']
+    pitch_classes = np.round(track['midi']).astype(int) % 12
+    edges = np.searchsorted(track['times'], list(beats) + [end_time])
+    notes: List[Optional[int]] = []
+    for b in range(len(beats)):
+        i0, i1 = int(edges[b]), int(edges[b + 1])
+        sounding = weight[i0:i1]
+        if i1 - i0 < 2 or np.count_nonzero(sounding) < BASS_MIN_PRESENCE * (i1 - i0):
+            notes.append(None)
+            continue
+        histogram = np.bincount(pitch_classes[i0:i1], weights=sounding, minlength=12)
+        best = int(histogram.argmax())
+        notes.append(best if histogram[best] >= BASS_MIN_SHARE * histogram.sum() else None)
+    return notes
+
+
+def _held_bass(bass: List[Optional[int]], per_bar: int) -> List[Optional[int]]:
+    """
+    The bass notes held for about a bar or longer, per beat; None everywhere else. One odd
+    beat inside a held note (a passing note, a rest) or right before the next one (a
+    pickup) does not end it. A line that moves every beat or two - a walking bass, a
+    root-fifth pattern - says nothing about the chord over it and is left out.
+    """
+    notes = list(bass)
+    for i in range(1, len(notes) - 1):
+        note = notes[i - 1]
+        if note is None or notes[i] == note or notes[i + 1] != note:
+            continue
+        # An odd beat between two beats of one note belongs to it only if that note is
+        # already being held on one side: A F A on its own is a line on the move.
+        if (i >= 2 and notes[i - 2] == note) or (i + 2 < len(notes) and notes[i + 2] == note):
+            notes[i] = note
+
+    groups: List[List] = []     # [first beat, length, note]
+    for i, note in enumerate(notes):
+        if groups and groups[-1][2] == note:
+            groups[-1][1] += 1
+        else:
+            groups.append([i, 1, note])
+    for k in range(1, len(groups) - 1):
+        before, group, after = groups[k - 1], groups[k], groups[k + 1]
+        if (group[1] == 1 and before[2] is not None and before[1] >= 2
+                and after[2] is not None and after[1] >= 2):
+            before[1] += 1
+            group[1] = 0
+
+    needed = per_bar if per_bar < 4 else per_bar - 1
+    held: List[Optional[int]] = [None] * len(notes)
+    for first, length, note in groups:
+        if note is not None and length >= needed:
+            held[first:first + length] = [note] * length
+    return held
+
+
+def _chord_notes(label: str) -> Tuple[Optional[int], Tuple[int, ...]]:
+    """(root, pitch classes) of a chord name; a quality outside the table counts as its triad."""
+    root, quality = split_chord(label)
+    if root is None:
+        return None, ()
+    intervals = _QUALITY_NOTES.get(quality)
+    if intervals is None:
+        intervals = _QUALITY_NOTES['m' if simplify_chord(label).endswith('m') else '']
+    return root, tuple((root + i) % 12 for i in intervals)
+
+
+def chord_over_bass(label: str, bass: Optional[int]) -> Tuple[str, int]:
+    """
+    (name, fit) of a chord once the note under it is known.
+      fit  2  the bass is the root: as detected, or after renaming (C over an A bass is
+              Am7, D#m6 over a C bass is Cm7b5 - same notes, named from the bottom);
+           1  another note in the bass, written as a slash chord (G/B, D#m/C#);
+           0  no bass note known;
+          -1  a bass note that does not belong with this chord: name kept as it is.
+    """
+    root, notes = _chord_notes(label)
+    if root is None or bass is None:
+        return label, 0
+    if bass == root:
+        return label, 2
+    candidates = [notes] if bass in notes or len(notes) <= 3 else [notes, notes[:3]]
+    for candidate in candidates:
+        quality = _NAME_OF_NOTES.get(frozenset((n - bass) % 12 for n in candidate) | {0})
+        if quality is not None:
+            return NOTES[bass] + quality, 2
+    if bass in notes or (bass - root) % 12 in _SLASH_BASS:
+        return f"{label}/{NOTES[bass]}", 1
+    return label, -1
+
+
+def _simple_over_bass(name: str) -> str:
+    """Triad name that keeps the slash bass: 'D#m7/C#' -> 'D#m/C#'."""
+    base, _, bass = name.partition('/')
+    simple = simplify_chord(base)
+    return f"{simple}/{bass}" if bass and simple != NO_CHORD else simple
+
+
+def _same_chord_new_bass(previous: str, triad: str, bass: int) -> bool:
+    """
+    True when `triad` over `bass` is just the previous chord with the bass moved: every
+    note of it is either in that chord or the bass itself. D#m then "F#" over C# is
+    D#m/C# - the chord model named the three notes it heard, F# A# C#, and two of them
+    never moved. A triad sitting on its own root is a new chord, whatever came before.
+    """
+    previous_triad = simplify_chord(previous)
+    if previous_triad in (NO_CHORD, triad):
+        return False
+    root, notes = _chord_notes(triad)
+    if root is None or root == bass:
+        return False
+    return set(notes) <= set(_chord_notes(previous_triad)[1]) | {bass}
+
+
+def _beat_strengths(runs: List[Dict], beats: List[float], positions: List[int], per_bar: int) -> List[int]:
+    """
+    2 on the beat of the bar where this song's chords change most (the downbeat as the
+    harmony has it, which is not always the tracker's), 1 half a bar later, else 0.
+    """
+    starts = np.zeros(per_bar + 1)
+    for run in runs[1:]:
+        i = int(np.searchsorted(beats, run['start'] - 1e-6))
+        if i < len(positions) and 1 <= positions[i] <= per_bar:
+            starts[positions[i]] += 1
+    strong = int(starts.argmax()) if starts.sum() >= 8 else 1
+    middle = ((strong - 1 + per_bar // 2) % per_bar) + 1 if per_bar % 2 == 0 else None
+    return [2 if p == strong else 1 if p == middle else 0 for p in positions]
+
+
+def name_over_bass(runs: List[Dict], beats: List[float], positions: List[int],
+                   bass: List[Optional[int]], end_time: float) -> List[Dict]:
+    """
+    Name the decoded chords from the bass under them, beat by beat: a chord held over a
+    bass that moves is cut where the bass moves (D#m | D#m/C#), and a change the model
+    put a beat or two beside the bass note joins it when that lands on a stronger beat.
+    Returns runs like the ones it was given ({start, end, beats, simple, chord}), where
+    `simple` keeps the slash bass.
+    """
+    count = len(beats)
+    if not runs or count != len(bass) or all(note is None for note in bass):
+        return runs
+    per_bar = max(positions) if positions and max(positions) > 1 else 4
+    held = _held_bass(bass, per_bar)
+    bounds = list(beats) + [end_time]
+
+    # Per beat: the chord's name, its triad, and the bass note under it.
+    names = [NO_CHORD] * count
+    fits = [0] * count
+    previous = None      # the chord sounding right before the current one began
+    for run in runs:
+        i0 = int(np.searchsorted(beats, run['start'] - 1e-6))
+        i1 = int(np.searchsorted(beats, run['end'] - 1e-6))
+        if run['simple'] == NO_CHORD or i1 <= i0:
+            previous = None
+            continue
+        # A chord shorter than a held note still has a bass when two thirds of it agree.
+        heard = [note for note in bass[i0:i1] if note is not None]
+        main = max(set(heard), key=heard.count) if heard else None
+        if main is not None and (heard.count(main) < 2 or heard.count(main) < (i1 - i0) * 2 / 3):
+            main = None
+        label = run.get('chord') or run['simple']
+        upper = label
+        for i in range(i0, i1):
+            under = held[i] if held[i] is not None else main
+            upper = label
+            if under is not None and previous and _same_chord_new_bass(previous, run['simple'], under):
+                upper = simplify_chord(previous)
+            # The chord's own third or fifth in the bass for part of it is the bass line at
+            # work (root one bar, fifth the next), not a chord to write. An inversion is
+            # one when the chord sits on that note from end to end.
+            root, notes = _chord_notes(upper)
+            if under != main and under != root and under in notes[:3]:
+                under = None
+            names[i], fits[i] = chord_over_bass(upper, under)
+        previous = upper
+
+    # A beat or two whose chord clashes with the held bass note under them, next to a
+    # chord that fits that same note: the change fell beside the bass. They join it, and
+    # so does a single beat that only fits the note as a slash chord - but only when that
+    # puts the change on a stronger beat of the bar. A bass that pushes its note a beat
+    # early (or drags it) must not pull a change off the bar line.
+    strength = _beat_strengths(runs, beats, positions, per_bar)
+    i = 0
+    while i < count:
+        j = i
+        while j < count and names[j] == names[i] and fits[j] == fits[i] and held[j] == held[i]:
+            j += 1
+        wanted = None
+        if held[i] is not None:
+            if fits[i] == -1 and j - i <= max(1, per_bar // 2):
+                wanted = 1
+            elif fits[i] == 1 and j - i == 1:
+                wanted = 2      # one beat of "D#m/C#" before a C# chord on that same C#
+        if wanted is not None:
+            best = None
+            for at, step in ((j, 1), (i - 1, -1)):
+                if not 0 <= at < count or held[at] != held[i] or fits[at] < wanted:
+                    continue
+                k = at
+                while 0 <= k < count and names[k] == names[at] and held[k] == held[i]:
+                    k += step
+                length = abs(k - at)
+                moved_from, moved_to = (j, i) if step == 1 else (i, j)
+                if moved_to >= count or strength[moved_to] <= strength[moved_from]:
+                    continue
+                if length >= j - i and (best is None or length > best[1]):
+                    best = (at, length)
+            if best is not None:
+                for k in range(i, j):
+                    names[k], fits[k] = names[best[0]], fits[best[0]]
+        i = j
+
+    named: List[Dict] = []
+    for i in range(count):
+        if named and named[-1]['chord'] == names[i]:
+            named[-1]['end'] = bounds[i + 1]
+            named[-1]['beats'] += 1
+        else:
+            named.append({'start': bounds[i], 'end': bounds[i + 1], 'beats': 1, 'chord': names[i],
+                          'simple': _simple_over_bass(names[i]) if names[i] != NO_CHORD else NO_CHORD})
+
+    # Same triad and bass under two names (Am, Am7): one chord, called as its longer part.
+    merged: List[Dict] = []
+    for piece in named:
+        last = merged[-1] if merged else None
+        if last is not None and last['simple'] == piece['simple']:
+            if piece['beats'] > last['longest']:
+                last['chord'], last['longest'] = piece['chord'], piece['beats']
+            last['end'] = piece['end']
+            last['beats'] += piece['beats']
+        else:
+            merged.append(dict(piece, longest=piece['beats']))
+    return absorb_single_beats(merged)
+
+
+# ---------------------------------------------------------------------------
 # Pipeline
 # ---------------------------------------------------------------------------
 
 def refine(segments: List[Tuple[float, float, str]], beat_times: List[float],
            beat_positions: List[int], duration: float, bpm: Optional[float] = None,
-           chroma: Optional[np.ndarray] = None, frames_per_second: float = 0.0) -> Dict:
-    """Raw BTC segments -> {'chords': [{timestamp, chord, simple}], 'key', 'key_confidence'}."""
+           chroma: Optional[np.ndarray] = None, frames_per_second: float = 0.0,
+           bass: Optional[Dict[str, np.ndarray]] = None) -> Dict:
+    """
+    Raw BTC segments -> {'chords': [{timestamp, chord, simple}], 'key', 'key_confidence'}.
+    `bass` is bass_track()'s result for the bass stem; without it chords keep the names
+    the model gave them.
+    """
     beats, positions = build_grid(beat_times, beat_positions, duration, bpm)
     runs = decode_on_beats(segments, beats, positions, duration)
     for run in runs:
@@ -489,6 +814,8 @@ def refine(segments: List[Tuple[float, float, str]], beat_times: List[float],
     for run in runs:
         run['chord'] = _richest_label(segments, run)
     key, confidence = estimate_key(runs, chroma)
+    if bass is not None:
+        runs = name_over_bass(runs, beats, positions, bass_on_beats(bass, beats, duration), duration)
     chords = []
     for run in runs:
         if run['simple'] == NO_CHORD or (chords and chords[-1]['simple'] == run['simple']):
@@ -529,8 +856,10 @@ def analyze_stems(stems_paths: Dict[str, str], beat_times: List[float], beat_pos
             return None
         chroma, fps = mean_chroma_frames(audio)
 
+    bass_path = bass_stem_path(stems_paths) if source == 'stems' else None
+    bass = bass_track(bass_path) if bass_path else None
     duration = max(segments[-1][1], (beat_times or [0])[-1])
-    result = refine(segments, beat_times, beat_positions, duration, bpm, chroma, fps)
+    result = refine(segments, beat_times, beat_positions, duration, bpm, chroma, fps, bass)
     result['source'] = source
     logger.info(f"[CHORDS] {len(segments)} raw segments -> {len(result['chords'])} chords, "
                 f"key {result['key']} ({result['key_confidence']}), from {source}")

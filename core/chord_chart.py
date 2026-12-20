@@ -49,6 +49,9 @@ def transpose_chord(name: str, semitones: int) -> str:
     """'Bm7' + 2 -> 'C#m7' (sharp spelling, like the mixer)."""
     if not name or not semitones:
         return name
+    base, slash, bass = name.partition('/')
+    if slash and _FLATS.get(bass, bass) in NOTES:     # D#m/C#: the bass note moves too
+        return f"{transpose_chord(base, semitones)}/{transpose_chord(bass, semitones)}"
     root = name[:2] if len(name) > 1 and name[1] in '#b' else name[:1]
     rest = name[len(root):]
     root = _FLATS.get(root, root)
