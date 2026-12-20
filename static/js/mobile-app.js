@@ -3410,13 +3410,17 @@ class MobileApp {
 
         const regenerateChordsBtn = document.getElementById('mobileRegenerateChords');
         if (regenerateChordsBtn) regenerateChordsBtn.addEventListener('click', () => this.regenerateChords());
-        const chartPdfBtn = document.getElementById('mobileChordChartPdfBtn');
-        if (chartPdfBtn) chartPdfBtn.addEventListener('click', () => {
+        // 'live': the whole song on one page; 'full': beat by beat under the lyrics.
+        const openChartPdf = (layout) => {
             const id = this.currentExtractionId || (this.currentExtractionData && this.currentExtractionData.extraction_id);
             if (!id) { this.showToast && this.showToast('Load a track first'); return; }
-            const url = `/api/extractions/${encodeURIComponent(id)}/chart.pdf?detail=${this.getChordDetail()}&transpose=${Math.round(this.currentPitchShift || 0)}`;
+            const url = `/api/extractions/${encodeURIComponent(id)}/chart.pdf?layout=${layout}&detail=${this.getChordDetail()}&transpose=${Math.round(this.currentPitchShift || 0)}`;
             window.open(url, '_blank', 'noopener');
-        });
+        };
+        const chartPdfBtn = document.getElementById('mobileChordChartPdfBtn');
+        if (chartPdfBtn) chartPdfBtn.addEventListener('click', () => openChartPdf('live'));
+        const chartFullPdfBtn = document.getElementById('mobileChordChartFullPdfBtn');
+        if (chartFullPdfBtn) chartFullPdfBtn.addEventListener('click', () => openChartPdf('full'));
 
         // Ensure initial button state matches playback flag
         this.updatePlayPauseButtons();

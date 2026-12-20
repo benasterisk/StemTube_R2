@@ -19,7 +19,9 @@ lick flips the label for a fraction of a second: on a typical song a third of th
   5. the bass stem then names each chord from the note under it: the chord model hears
      the notes but not which one is at the bottom, so a D#m held over a bass that walks
      down to C# comes out of it as F#. A bass note held for a bar gives D#m/C# (same
-     chord, new bass), Am7 for a C over an A, G/B for a G over its third.
+     chord, new bass), Am7 for a C over an A, G/B for a G over its third;
+  6. under a solo the chords are read from a mix without the soloing stem (found by
+     core/stem_activity.py): the model otherwise follows the soloist's notes.
 """
 
 import logging
@@ -824,6 +826,56 @@ def refine(segments: List[Tuple[float, float, str]], beat_times: List[float],
     return {'chords': chords, 'key': key, 'key_confidence': confidence}
 
 
+def splice_segments(base: List[Tuple[float, float, str]], other: List[Tuple[float, float, str]],
+                    spans: List[Tuple[float, float]]) -> List[Tuple[float, float, str]]:
+    """`base` with the passages [start, end) of `spans` taken from `other` instead."""
+    out = []
+    for s0, s1, label in base:
+        pieces = [(s0, s1)]
+        for a, b in spans:
+            pieces = [q for p0, p1 in pieces for q in ((p0, min(p1, a)), (max(p0, b), p1)) if q[1] > q[0]]
+        out += [(p0, p1, label) for p0, p1 in pieces]
+    for a, b in spans:
+        out += [(max(s0, a), min(s1, b), label) for s0, s1, label in other if min(s1, b) > max(s0, a)]
+    return sorted(out)
+
+
+def _reread_solos(segments: List[Tuple[float, float, str]], stems_paths: Dict[str, str], paths: List[str],
+                  beat_times: List[float], beat_positions: List[int], tmp: str) -> List[Tuple[float, float, str]]:
+    """
+    Under a solo the chord model follows the soloist: a guitar leaning on an A over a Bm
+    bar comes out as "Am7/B". The stems know who is soloing (core/stem_activity.py), so
+    those passages are read again from a mix without that stem - as long as another
+    stem than the bass still carries the harmony.
+    """
+    try:
+        from core import stem_activity
+        from core.btc_chord_detector import detect_segments
+        from core.downloads_db import resolve_file_path
+        activity = stem_activity.for_song(stems_paths, beat_times)
+        spans = stem_activity.solo_spans(activity, beat_times, beat_positions)
+        if not spans:
+            return segments
+        soloists = {name for _, _, names in spans for name in names}
+        stem_of = {os.path.normcase(os.path.abspath(resolve_file_path(p) or p)): name
+                   for name, p in (stems_paths or {}).items()}
+        named = [(stem_of.get(os.path.normcase(os.path.abspath(p)), os.path.splitext(os.path.basename(p))[0]), p)
+                 for p in paths]
+        kept = [p for name, p in named if name not in soloists]
+        if len(kept) == len(paths) or all(BASS_STEM.search(name) for name, p in named if name not in soloists):
+            return segments
+        audio = os.path.join(tmp, 'without_soloists.wav')
+        mix_stems(kept, audio)
+        other = detect_segments(audio)
+        if not other:
+            return segments
+        logger.info(f"[CHORDS] {len(spans)} solo passage(s) read without {', '.join(sorted(soloists))}")
+        return splice_segments(segments, other, [(a, b) for a, b, _ in spans])
+    except Exception as e:
+        logger.warning(f"[CHORDS] Solo passages kept as first read: {e}")
+        return segments
+
+
 def analyze_stems(stems_paths: Dict[str, str], beat_times: List[float], beat_positions: List[int],
                   bpm: Optional[float] = None, fallback_audio: Optional[str] = None) -> Optional[Dict]:
     """
@@ -855,6 +907,8 @@ def analyze_stems(stems_paths: Dict[str, str], beat_times: List[float], beat_pos
         if not segments:
             return None
         chroma, fps = mean_chroma_frames(audio)
+        if source == 'stems':
+            segments = _reread_solos(segments, stems_paths, paths, beat_times, beat_positions, tmp)
 
     bass_path = bass_stem_path(stems_paths) if source == 'stems' else None
     bass = bass_track(bass_path) if bass_path else None

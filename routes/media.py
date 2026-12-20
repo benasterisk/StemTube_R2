@@ -530,9 +530,12 @@ def regenerate_extraction_lyrics(extraction_id):
 @api_login_required
 def chord_chart_pdf(extraction_id):
     """
-    Chord chart for paper: every lyric line followed by the bars sung during it,
-    one cell per beat, the chord written where it is played (core/chord_chart.py).
-    Query: detail=simple|detailed (chord names), transpose=<semitones>.
+    Chord chart as a PDF. Query: layout=live (default) | full, transpose=<semitones>,
+    and for the full layout detail=simple|detailed (chord names).
+      live  one A4 page for the music stand: one cell per bar, parts named and
+            coloured, chords cleaned bar by bar (core/live_chart.py);
+      full  every lyric line followed by the bars sung during it, one cell per beat
+            (core/chord_chart.py).
     """
     from flask import Response
     from core.chord_chart import build_chart
@@ -548,14 +551,31 @@ def chord_chart_pdf(extraction_id):
         transpose = int(request.args.get('transpose') or 0)
     except ValueError:
         transpose = 0
+    transpose = max(-12, min(12, transpose))
+    live = request.args.get('layout') not in ('full', 'detailed')
     try:
-        pdf = render_pdf(build_chart(download, detail=detail, transpose=max(-12, min(12, transpose))))
+        if live:
+            from core import stem_activity
+            from core.live_chart import build_live_chart
+            from core.live_chart_pdf import render_live_pdf
+            activity = None
+            try:
+                stems = download.get('stems_paths')
+                beats = download.get('beat_times')
+                activity = stem_activity.for_song(json.loads(stems) if isinstance(stems, str) else stems,
+                                                  json.loads(beats) if isinstance(beats, str) else beats)
+            except Exception as e:
+                logger.warning(f"Live chart without stem activity for {extraction_id}: {e}")
+            pdf = render_live_pdf(build_live_chart(download, transpose=transpose, activity=activity))
+        else:
+            pdf = render_pdf(build_chart(download, detail=detail, transpose=transpose))
     except Exception as e:
         logger.error(f"Chord chart failed for {extraction_id}: {e}", exc_info=True)
         return jsonify({'error': 'Chart rendering failed'}), 500
     safe_title = ''.join(ch if ch.isalnum() or ch in ' -_' else '_' for ch in (download.get('title') or 'chords'))[:80].strip() or 'chords'
     resp = Response(pdf, mimetype='application/pdf')
-    resp.headers['Content-Disposition'] = f'inline; filename="{safe_title} - chords.pdf"'
+    kind = 'live chart' if live else 'chords'
+    resp.headers['Content-Disposition'] = f'inline; filename="{safe_title} - {kind}.pdf"'
     resp.headers['Cache-Control'] = 'no-store'
     return resp
 

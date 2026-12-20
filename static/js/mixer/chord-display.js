@@ -1456,12 +1456,13 @@ class ChordDisplay {
             this.chords = this.applyChordDetail(this.rawChords);
         }
 
-        // Paper chart (PDF) with the current naming and transposition, in a new tab.
-        openChordChartPdf() {
+        // Chart (PDF) with the current transposition, in a new tab. 'live': one page
+        // for the music stand; 'full': beat by beat under the lyrics, current naming.
+        openChordChartPdf(layout = 'live') {
             const id = this.mixer && this.mixer.extractionId;
             if (!id) { alert('Load a track first.'); return; }
             const transpose = (window.simplePitchTempo && window.simplePitchTempo.currentPitchShift) || this.currentPitchShift || 0;
-            const url = `/api/extractions/${encodeURIComponent(id)}/chart.pdf?detail=${this.getChordDetail()}&transpose=${Math.round(transpose)}`;
+            const url = `/api/extractions/${encodeURIComponent(id)}/chart.pdf?layout=${layout}&detail=${this.getChordDetail()}&transpose=${Math.round(transpose)}`;
             window.open(url, '_blank', 'noopener');
         }
 
@@ -1481,7 +1482,9 @@ class ChordDisplay {
                 const regenerate = document.getElementById('regenerateChordsBtn');
                 if (regenerate) regenerate.addEventListener('click', () => this.regenerateChords());
                 const pdf = document.getElementById('chordChartPdfBtn');
-                if (pdf) pdf.addEventListener('click', () => this.openChordChartPdf());
+                if (pdf) pdf.addEventListener('click', () => this.openChordChartPdf('live'));
+                const fullPdf = document.getElementById('chordChartFullPdfBtn');
+                if (fullPdf) fullPdf.addEventListener('click', () => this.openChordChartPdf('full'));
             }
             refresh();
         }

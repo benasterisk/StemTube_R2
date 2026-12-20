@@ -15,6 +15,28 @@ the commits that carry the change.
 ## [Unreleased]
 
 ### Added
+- **Live chart: the whole song on one A4 page** (`core/live_chart.py`, `core/live_chart_pdf.py`;
+  `GET /api/extractions/<id>/chart.pdf` now defaults to `layout=live`, the former export is
+  `layout=full`; "PDF" and "Full PDF" buttons in the Chords tab, desktop and mobile). One cell
+  per bar, eight bars per row with a heavier line after the fourth, a coloured band per part
+  (name, bars, ×N), white cells, large bold chords, a diagonal for two chords in a bar, never a
+  second page. The detection is cleaned for the stand: one chord per bar, passing and pedal
+  chords dropped, anticipations written on the next bar, repeats made to agree (B in one verse
+  and Bm in the next), flats spelled from the key, a `?` on a bar that stays doubtful. Parts are
+  found from the repetition of the chords (phrases of 16, 8 or 4 bars), a verse that comes back
+  with one or two different bars keeps its name with those bars in yellow, a short closing loop
+  is written once with "tourner N fois". PDF text in French.
+- **Stem activity** (`core/stem_activity.py`): for every beat, how loud each stem is against
+  its own loud passages, measured once (ffmpeg, about 4 s for 7 stems) and cached next to the
+  stems (`analysis/activity.json`). It tells where the song is sung, lyrics or not, and where
+  an instrument takes a solo (nobody sings, one stem 8 dB above its level under the voice);
+  on a fine-stem extraction the stem names the instrument. The live chart names its parts
+  with it ("Solo - guitare") and drops the faded-out last bars.
+- **Chords under a solo are read without the soloist** (`_reread_solos` in
+  `core/chord_refiner.py`): a second pass of the chord model on a mix without the soloing
+  stems replaces the raw segments inside the solo. On Sting's *It's Probably Me* the second
+  bar of the guitar solo was "Am7/B" (the guitar leaning on an A); it now reads B/Bm, and the
+  changes fall on the bar lines. Songs analysed earlier need Reanalyze to get it.
 - **Chord chart PDF for paper** (`GET /api/extractions/<id>/chart.pdf?detail=simple|detailed&transpose=N`,
   "PDF" button in the Chords tab on desktop and mobile): each lyric line followed by the
   bars sung during it, one cell per beat, the chord printed where it is played (bold on a
