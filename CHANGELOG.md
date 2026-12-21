@@ -14,6 +14,17 @@ the commits that carry the change.
 
 ## [Unreleased]
 
+### Added — the interface in 20 languages (2026-12-21)
+
+- The interface follows the language of the system, or the one picked in Settings >
+  Language: English, French, Spanish, German, Portuguese, Italian, Dutch, Swedish,
+  Polish, Russian, Ukrainian, Turkish, Arabic, Hindi, Chinese, Japanese, Korean, Thai,
+  Vietnamese, Indonesian. Song titles, lyrics and chord names are left as they are.
+- `static/js/i18n.js` translates the page as it is shown, from `static/i18n/<code>.json`
+  (about 1,660 texts per language); `tools/i18n.py` lists the texts of the code that
+  have no translation and checks the dictionaries.
+- Leftover French texts of the interface are now English (the base language).
+
 ### Added
 - **Count-in before the voice** (`LyricsCountdown` in `static/js/follow-scroll.js`; Lyrics tab and
   full view of the desktop mixer, lyrics tab and fullscreen lyrics of the mobile app). When the

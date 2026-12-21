@@ -1,0 +1,40 @@
+# Texts of the code that are deliberately left without a translation:
+# names that are the same in every language, technical labels, messages meant
+# for whoever runs the server, and strings that are not texts at all.
+# tools/i18n.py does not report them. One text per line, as the tool prints it.
+(display-mode: standalone)
+Adim
+Auth cookies: {0}
+BTC is not available - check installation path
+BTC path not found: {0}
+C major
+Caug
+Comp {0}:1 @ {1}dB
+Cyberpunk Neon
+Ddim
+DEL
+Demucs exited with code {0}. Output: {1}
+e.g. So Lonely
+e.g. The Police
+Eaug
+Edim
+Failed to send logs to server:
+ffmpeg failed writing {0}: {1}
+Glassmorphism
+HPF {0}Hz
+Inter, "SF Pro Display", "Segoe UI", sans-serif
+Language: {0}
+Linux
+madmom is not installed
+Missing required environment variable: FLASK_SECRET_KEY
+Neumorphic Custom
+ON STAGE
+pip install failed: {0}
+Recording for “{0}” isn’t wired in the POC yet (mic source / monitoring / effects come with the StemTube integration).
+sha256 mismatch for {0}: got {1}, want {2}
+stemtube-stage-{0}-{1}
+Sync statistics:
+Windows
+XXXXX-XXXXX-XXXXX-XXXXX
+{0}/mobile
+{0}Checkbox

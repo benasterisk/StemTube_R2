@@ -97,7 +97,7 @@ class AudioEngine {
                     this.mixer.log(`Le stem ${name} n'existe pas (404)`);
                     return;
                 }
-                throw new Error(`Error lors du loadedment du stem ${name}: ${response.status}`);
+                throw new Error(`Error loading stem ${name}: ${response.status}`);
             }
             
             // Convertir la réponse en ArrayBuffer

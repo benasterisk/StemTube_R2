@@ -263,6 +263,45 @@ Flask session flags (`jam_guest`, `jam_code`, `jam_guest_name`) auto-cleared on 
 ### Key Files
 `routes/jam.py` (HTTP routes + SocketIO events via `register_jam_socketio_events()`; `/jam/<code>` renders `mobile-index.html` — the mobile PWA is the single guest surface), `jam-bridge.js`, `jam-client.js`, `jam-tab.js`, `static/css/jam.css`. `templates/jam-guest-mobile.html` and `static/js/jam-metronome.js` are leftovers, no longer used.
 
+## Interface languages
+
+The interface is written in English and shown in 20 languages (the ones of the
+website): English, French, Spanish, German, Portuguese (Brazil), Italian, Dutch,
+Swedish, Polish, Russian, Ukrainian, Turkish, Arabic, Hindi, Chinese (simplified),
+Japanese, Korean, Thai, Vietnamese, Indonesian.
+
+- `static/js/i18n.js` is the first script of every template. It watches the page
+  (MutationObserver) and replaces each English text by its entry in
+  `static/i18n/<code>.json`, keyed by the English text as the page holds it: text
+  nodes, `title` / `placeholder` / `aria-label`..., the messages of `alert()` and
+  `confirm()`. The rest of the code knows nothing about it: **keep writing the
+  interface in English**, in the templates, the scripts and the server messages.
+- The language: `localStorage.stemtube_lang` (the list in Settings, any
+  `<select data-lang-picker>`), else the browser's, else English. `?lang=xx` forces
+  one for a page. `window.StemTubeI18n`: `lang`, `setLanguage(code)`, `t(text, ...values)`.
+- Keys: a plain text; a text with run-time values written `{0}`, `{1}`... (matched as
+  a pattern, so `"Error: {0}"` also translates the message it carries); a block that
+  mixes text with `<strong>`, `<a>`... as ONE key with `<1>...</1>` tags. A
+  translation may pick a form from a number: `{0|note|notes}`.
+- Never translated: what belongs to the user (song titles, lyrics, chord symbols,
+  user names): the `KEEP` selectors of `i18n.js`, or `translate="no"` on the element.
+  A new place that shows user content must be covered by one of the two.
+- Code must not read a text back from the page to decide something
+  (`el.textContent === 'Yes'`): the page holds the translation. Use a class or a
+  `data-` attribute.
+- `python tools/i18n.py` lists the texts of the code that have no translation
+  (`tools/i18n-ignore.txt`: those left as they are on purpose), `check` verifies the
+  placeholders and tags of every dictionary, `stamp` writes a new `DICT_VERSION` in
+  `i18n.js` (browsers keep a dictionary in localStorage until it changes: stamp after
+  every edit of a dictionary). A screen opened with
+  `localStorage.stemtube_i18n_debug = "1"` lists what it shows without a translation
+  in `StemTubeI18n.missing`.
+- A new text: write it in English, add its key to the 19 dictionaries (same key,
+  one translation each), run `check` then `stamp`. A text without an entry simply
+  stays in English.
+- Not translated: the PDF charts (French), the names given to generated copies
+  ("Retimed", "Pre-mix"...), the launcher window and the installers.
+
 ## Code Style
 
 - **Python**: PEP 8, 4-space indent, 100-char soft / 120-char hard line limit, type hints on public functions, docstrings on classes/public methods. Import order: stdlib → third-party → local.

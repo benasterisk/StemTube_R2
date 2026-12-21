@@ -2,8 +2,10 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
+<!-- The interface in the user's language: first, so that no English text is shown before it runs. -->
+<script src="{{ url_for('static', filename='js/i18n.js') }}?v={{ cache_buster|default(range(1, 99999999)|random) }}"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>StemTubes Mixer</title>
+<title>StemTube Mixer</title>
 <style>
   /* ──────────────────────────────────────────────────────────────────────────
      THEME SYSTEM

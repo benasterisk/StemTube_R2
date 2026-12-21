@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <!-- The interface in the user's language: first, so that no English text is shown before it runs. -->
+    <script src="{{ url_for('static', filename='js/i18n.js') }}?v={{ cache_buster|default(range(1, 99999999)|random) }}"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -299,7 +301,7 @@
 
                 <div class="mobile-chord-diagram-panel">
                     <div class="mobile-chord-diagram-header">
-                        <span>Accords</span>
+                        <span>Chords</span>
                         <div class="mobile-chord-instrument-toggle">
                             <button type="button" class="active" data-chord-instrument="guitar">Guitar</button>
                             <button type="button" data-chord-instrument="piano">Piano</button>
@@ -388,6 +390,10 @@
                         <h3><i class="fas fa-palette"></i> Appearance</h3>
                     </div>
                     <div class="mobile-settings-card-body">
+                        <div class="mobile-settings-row">
+                            <label for="mobileLanguageSelect">Language</label>
+                            <select id="mobileLanguageSelect" class="mobile-select" data-lang-picker></select>
+                        </div>
                         <div class="mobile-settings-row">
                             <label for="mobileThemeSelect">Theme</label>
                             <select id="mobileThemeSelect" class="mobile-select">
@@ -1282,7 +1288,7 @@
         </div>
         <div class="mobile-admin-modal-body">
             <input type="hidden" id="mobileDeleteUserId">
-            <p>Are you sure you want to delete <strong id="mobileDeleteUserName"></strong>?</p>
+            <p>Delete this user? <strong id="mobileDeleteUserName" translate="no"></strong></p>
             <p class="mobile-admin-modal-warning">This action cannot be undone.</p>
         </div>
         <div class="mobile-admin-modal-footer mobile-admin-modal-footer-flex">

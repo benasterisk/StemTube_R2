@@ -72,8 +72,8 @@ if (typeof MobileAudioEngine !== 'undefined') {
             <div class="toast-content">
                 <div class="toast-icon">🔊</div>
                 <div class="toast-text">
-                    <strong>Activation Audio iOS</strong>
-                    <br>Touchez l'écran pour activer l'audio
+                    <strong>iOS audio activation</strong>
+                    <br>Tap the screen to enable audio
                 </div>
                 <button class="toast-close" onclick="this.parentElement.parentElement.style.display='none'">×</button>
             </div>

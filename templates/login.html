@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <!-- The interface in the user's language: first, so that no English text is shown before it runs. -->
+    <script src="{{ url_for('static', filename='js/i18n.js') }}?v={{ cache_buster|default(range(1, 99999999)|random) }}"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>StemTube Web - Login</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -68,6 +70,7 @@
         </div>
         
         <div class="auth-footer">
+            <p><select data-lang-picker aria-label="Language" style="background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 6px; padding: 4px 8px; opacity: 0.8;"></select></p>
             <p>&copy; {{ current_year }} StemTube Web</p>
         </div>
     </div>

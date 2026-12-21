@@ -238,9 +238,9 @@ const LoopSel = {
       btn.classList.toggle("on", this.enabled);
       btn.disabled = !this.hasRegion();
       btn.title = this.hasRegion()
-        ? (this.enabled ? `Loop ON: ${this.a.toFixed(2)}s → ${this.b.toFixed(2)}s (clic pour désactiver)`
-                        : `Loop défini: ${this.a.toFixed(2)}s → ${this.b.toFixed(2)}s (clic pour activer)`)
-        : "Loop — glisse sur une piste pour définir une zone à boucler";
+        ? (this.enabled ? `Loop ON: ${this.a.toFixed(2)}s → ${this.b.toFixed(2)}s (click to disable)`
+                        : `Loop set: ${this.a.toFixed(2)}s → ${this.b.toFixed(2)}s (click to enable)`)
+        : "Loop — drag on a track to set a region to loop";
     }
     // Keep the manual fields in step with the region, but never fight the user
     // while they are typing in one of them.

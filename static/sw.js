@@ -1,4 +1,4 @@
-// StemTube Service Worker v2.42 - offline playback through the POC mixer routes
+// StemTube Service Worker v2.43 - offline playback through the POC mixer routes
 //
 // Registered only by static/js/pwa-init.js (mobile page), scope "/".
 //
@@ -12,7 +12,7 @@
 //                /poc-mixer/audio/<job>/<stem> (stems + metronome variants) - plus
 //                one manifest per song (/poc-mixer/__offline__/<job>), written LAST,
 //                which marks the save as complete.
-const SHELL_CACHE = 'stemtube-v2.42';
+const SHELL_CACHE = 'stemtube-v2.43';
 const SONGS_CACHE = 'stemtube-songs-v2';   // keep in sync with pwa-init.js
 
 const MANIFEST_PREFIX = '/poc-mixer/__offline__/';
@@ -38,6 +38,7 @@ const PRECACHE_FILES = [
   '/static/css/mobile/cyberpunk.css',
   '/static/css/mobile/recording.css',
   '/static/css/jam.css',
+  '/static/js/i18n.js',
   '/static/js/lib/lame.min.js',
   '/static/wasm/soundtouch.js',
   '/static/wasm/soundtouch-worklet.js',
